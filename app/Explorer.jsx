@@ -41,37 +41,90 @@ function Row({item,log,open,toggle,records}){
    <StarBtn item={item} log={log} toggle={toggle}/>
   </article>
 }
-function Nearby({item,stations}){
- const near=useMemo(()=>{
+function nearestStations(item,stations){
   const names=new Set()
   return stations.map(([x,y,n])=>[n.replace(/역$/,'')+'역',Math.hypot(item.x-x,item.y-y)]).sort((a,b)=>a[1]-b[1])
     .filter(([n,d])=>{if(names.has(n)||d>3000)return false;names.add(n);return true}).slice(0,2)
- },[item,stations])
+}
+function Nearby({near}){
  return <div className="resources">
   {near.length>0&&<div><TrainFront size={16}/><span>{near.map(([n,d])=>n+' '+Math.max(10,Math.round(d/10)*10)+'m').join(' · ')}<small>지도 핀에서 역까지의 대략적인 직선거리</small></span></div>}
   <a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do"><TrendingUp size={16}/> 국토교통부 실거래가 조회</a>
  </div>
 }
+// 현재 단지에서 실제로 확인할 수 있는 정보로 다음 질문을 만듭니다.
+function studySteps(item,near){
+ const facts=[item.year&&item.year+'년 준공',item.units&&kr(item.units)+'세대'].filter(Boolean)
+ const station=near[0]?.[0]
+ const ratio=item.units&&item.parking/item.units
+ const parking=ratio>.05&&ratio<10?'세대당 주차 '+ratio.toFixed(2)+'대':'주차 공간은 별도 확인'
+ return [
+  {
+   question:facts.length===2?'위에서 준공 연도와 세대수를 찾아보세요.':facts.length?'위에 나온 '+(item.year?'준공 연도':'세대수')+'를 확인하고, 빠진 정보는 따로 찾아보세요.':'단지명과 주소로 준공 연도와 세대수를 찾아보세요.',
+   tip:'준공 연도는 건물을 다 지은 해예요. 세대수는 단지에 있는 집의 수예요. 관리사무소에 밤에도 주차 공간이 남는지 물어보세요.',
+   example:[...facts,parking].join(' · ')+(facts.length?'':' · 준공 연도와 세대수 확인 필요')
+  },
+  {
+   question:'단지 입구에서 '+(station||'가까운 정류장')+'까지 걸어서 몇 분 걸릴까요?',
+   tip:(station?'위 거리는 지도에 표시된 두 점 사이의 직선거리예요. ':'')+'평소 쓰는 지도 앱에서 도보 길찾기를 켜고, 출입구부터 걸리는 시간과 횡단보도 수를 확인하세요.',
+   example:(station||'정류장')+'까지 도보 ___분 · 횡단보도 ___개 · 가는 길에 보이는 곳 ___'
+  },
+  {
+   question:'같은 전용면적의 실거래가와 호가는 얼마나 다른가요?',
+   tip:'실거래가는 실제로 계약한 가격이고, 호가는 집주인이 받고 싶은 가격이에요. 국토교통부에서 최근 매매가를 찾고 매물과 비교하세요. 집 안에서 쓰는 넓이인 전용면적(㎡)과 층, 계약일도 확인하세요.',
+   example:'전용 ___㎡ · ___월 ___층 실거래가 ___억 원 · 현재 ___층 호가 ___억 원'
+  }
+ ]
+}
 function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
  const r=log[item.id]||base,n=count(r)
+ const near=useMemo(()=>nearestStations(item,stations),[item,stations])
+ const lessons=studySteps(item,near)
+ const next=stages.findIndex((_,i)=>!(r.mask&(1<<i)))
+ const [opened,show]=useState(null)
+ const note=useRef(null)
+ function writeNote(){
+  // 기존 메모를 그대로 두고 맨 끝에서 이어 쓰도록 합니다.
+  const field=note.current
+  field.focus({preventScroll:true})
+  field.setSelectionRange(field.value.length,field.value.length)
+  field.scrollIntoView({block:'center'})
+ }
  return <div className="detail" key={item.id}>
   <div className="detailNav"><button onClick={back}><ChevronLeft size={20}/>목록</button><div><StarBtn item={item} log={log} toggle={toggle}/><button title="지도 보기" aria-label="상세 닫고 지도 보기" onClick={close}><X size={21}/></button></div></div>
   <div className="detailScroll">
   <div className="detailMain"><Picture item={item}/><div><small>{item.gu} {item.dong}</small><h2>{item.name}</h2></div></div>
   {item.address&&<div className="address"><MapPin size={15}/>{item.address.replace(/^서울특별시 /,'')}</div>}
   <div className="facts">{[[item.year,'준공',item.year+'년'],[item.units,'규모',item.units&&kr(item.units)+'세대'],[item.buildings,'동수',item.buildings+'개 동'],[item.heating,'난방',item.heating],[item.parking&&item.units&&item.parking/item.units>.05&&item.parking/item.units<10,'세대당 주차',(item.parking/item.units).toFixed(2)+'대']].filter(a=>a[0]).map(([,t,c])=><span key={t}>{t} <b>{c}</b></span>)}</div>
-  <Nearby item={item} stations={stations}/>
+  <Nearby near={near}/>
   <div className={'questTop '+(n===3?'finished':'')}><h3>{n===3?<><Flag size={18} fill="currentColor"/> 퀘스트 완료!</>:'단지 퀘스트'}</h3><b>{n} / 3</b></div>
   <div className={'track questTrack '+(n===3?'finished':'')}><i style={{width:(n/3*100)+'%'}}/></div>
-  {stages.map(([name,desc,xp],i)=><button key={name} className="mission" role="checkbox" aria-checked={!!(r.mask&(1<<i))} onClick={()=>change(item,{mask:r.mask^(1<<i)})}>
-   <i><Check size={16} strokeWidth={3}/></i><div><b>{name}</b><small>{desc}</small></div><span>+{xp} XP</span>
-  </button>)}
+  <p className="questHint">{n===3?'세 가지를 마쳤어요! 총 50 XP · 현장 방문은 선택이에요.':'공부한 항목을 눌러 체크하세요. 순서는 자유예요.'}</p>
+  {stages.map(([name,desc,xp],i)=>{
+    const current=next===i,lesson=lessons[i]
+    return <div key={name} className={'studyStep'+(current?' nextStep':'')}>
+     <button className="mission" role="checkbox" aria-checked={!!(r.mask&(1<<i))} onClick={()=>{show(null);change(item,{mask:r.mask^(1<<i)})}}>
+      <i><Check size={16} strokeWidth={3}/></i><div><b>{name}</b><small>{current?lesson.question:desc}</small></div><span>+{xp} XP</span>
+     </button>
+     {current&&<>
+      <button className="studyToggle" aria-expanded={opened===i} aria-controls="studyExample" onClick={()=>show(opened===i?null:i)}>
+       <BookOpen size={15}/>{opened===i?'가이드 접기':'공부 방법과 예시'}<ChevronDown size={15}/>
+      </button>
+      <div id="studyExample" hidden={opened!==i}>
+       <p>{lesson.tip}</p>
+       {i===2&&<a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do">국토교통부 실거래가 조회 ↗</a>}
+       <div className="noteExample"><b>한 줄 메모 예시</b><p>{lesson.example}</p></div>
+       <button className="goNote" onClick={writeNote}><NotebookPen size={16}/>탐험 노트에 쓰기</button>
+      </div>
+     </>}
+    </div>
+  })}
   <section className="visit">
-   <button className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>change(item,{visit:r.visit?'':today()})}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>선택 · 방문 날짜를 기록해요.</small></div><span>+20 XP</span></button>
+   <button className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>change(item,{visit:r.visit?'':today()})}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>직접 방문했다면 날짜를 남겨 보세요.</small></div><span>+20 XP</span></button>
    {r.visit&&<label>방문일<input aria-label="방문일" type="date" value={r.visit} max={today()} onChange={e=>{if(e.target.value&&e.target.value<=today())change(item,{visit:e.target.value})}}/></label>}
   </section>
   <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
-  <textarea value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={'예) 84㎡ 실거래가와 호가 차이, 출근 시간,\n현장에서 확인한 장단점을 적어보세요.'}/>
+  <textarea ref={note} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={next<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[next].example}/>
   <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
   {active(r)&&<button className="remove" onClick={()=>remove(item)}><Trash2 size={15}/>{r.custom?'추가한 단지 삭제':'이 단지 기록 초기화'}</button>}
   <div className="spacer"/>
