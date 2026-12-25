@@ -82,6 +82,7 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
  const lessons=studySteps(item,near)
  const next=stages.findIndex((_,i)=>!(r.mask&(1<<i)))
  const [opened,show]=useState(null)
+ const visitPrompt=r.visit&&opened!==next
  const note=useRef(null)
  function writeNote(){
   // 기존 메모를 그대로 두고 맨 끝에서 이어 쓰도록 합니다.
@@ -120,11 +121,12 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
     </div>
   })}
   <section className="visit">
-   <button className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>change(item,{visit:r.visit?'':today()})}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>직접 방문했다면 날짜를 남겨 보세요.</small></div><span>+20 XP</span></button>
-   {r.visit&&<label>방문일<input aria-label="방문일" type="date" value={r.visit} max={today()} onChange={e=>{if(e.target.value&&e.target.value<=today())change(item,{visit:e.target.value})}}/></label>}
+   <button className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>{show(null);change(item,{visit:r.visit?'':today()})}}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>{r.visit?'다른 날에 갔다면 아래 날짜를 바꾸세요.':'직접 방문한 뒤 체크하면 오늘 날짜가 들어가요.'}</small></div><span>+20 XP</span></button>
+   {r.visit&&<label>방문일<input aria-label="방문일" type="date" style={{minHeight:44,fontSize:16}} value={r.visit} max={today()} onChange={e=>{if(e.target.value&&e.target.value<=today())change(item,{visit:e.target.value})}}/></label>}
   </section>
   <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
-  <textarea ref={note} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={next<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[next].example}/>
+  {visitPrompt&&<p className="questHint">단지까지 걸어 보니 어땠나요? 경사나 차 소리처럼 직접 느낀 점을 한 줄 남겨 보세요.</p>}
+  <textarea ref={note} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':next<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[next].example}/>
   <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
   {active(r)&&<button className="remove" onClick={()=>remove(item)}><Trash2 size={15}/>{r.custom?'추가한 단지 삭제':'이 단지 기록 초기화'}</button>}
   <div className="spacer"/>
