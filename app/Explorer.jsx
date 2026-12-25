@@ -1,0 +1,319 @@
+'use client'
+import {useEffect,useState,useMemo,useRef} from 'react'
+import {Map as MapIcon,BookOpen,Trophy,Plus,Search,Star,Check,ChevronDown,X,MapPin,Flag,ChevronLeft,Building2,BookMarked,Footprints,TrainFront,CheckCircle2,Medal,NotebookPen,Trash2,HardDrive,Upload,Download,CircleHelp,List,MapPinPlus,TrendingUp,RotateCcw,Info} from 'lucide-react'
+import {assetUrl,downloadAsset,readAsset} from './assets.js'
+import {parseBackup} from './import-log.js'
+import Atlas from './Atlas'
+import {gus} from './geo'
+import {base,active,started,count,points,title,norm,enrich,kr,useRecords,dateToday} from './records'
+
+const states=[['all','전체',null],['star','관심',Star],['doing','진행 중',BookOpen],['done','완료',CheckCircle2]]
+const stages=[['단지 정보 확인','연식·세대수·주차 여건을 확인해요.',10],['입지 분석','교통, 학교, 생활 편의시설을 살펴봐요.',15],['시세 비교','같은 평형의 최근 거래와 호가를 비교해요.',25]]
+const orders=['세대수순','이름순','최신 준공순','최근 기록순']
+const today=dateToday
+const external={target:'_blank',rel:'noreferrer noopener'}
+
+function Picture({item}){return <i aria-hidden="true" className={'building b'+item.style}/>}
+function StarBtn({item,log,toggle}){
+ const on=!!log[item.id]?.star
+ return <button title={on?'관심 해제':'관심 등록'} className={'starBtn'+(on?' on':'')} aria-label={item.name+(on?' 관심 해제':' 관심 등록')} aria-pressed={on} onClick={()=>toggle(item)}><Star size={21} strokeWidth={1.8} fill={on?'currentColor':'none'}/></button>
+}
+function Rank({stats,onStatus,onOpen}){
+ return <section className="summary">
+  <button className="sky" onClick={onOpen} aria-label="레벨과 업적 보기">
+   <div className="hills"/><div className="city"/><i className="cloud c1"/><i className="cloud c2"/>
+   <div className="ranktop"><span>Lv. {stats.level}</span><strong>{title(stats.level)}</strong></div>
+   <div className="xp"><div><b>{stats.xp%100}</b> / 100 XP</div><div className="track"><i style={{width:(stats.xp%100)+'%'}}/></div></div>
+   <img src={assetUrl('scout.webp')} alt=""/>
+  </button>
+  <div className="counters">
+   {[[CheckCircle2,'탐험 완료','done',stats.done],[BookOpen,'진행 중','doing',stats.doing],[Star,'관심 단지','star',stats.star]].map(([Icon,name,key,n])=>
+    <button key={key} onClick={()=>onStatus(key)}><span className={key}><Icon size={15} strokeWidth={2.3}/>{name}</span><strong>{kr(n)}</strong></button>)}
+  </div>
+ </section>
+}
+function Row({item,log,open,toggle,records}){
+ const r=log[item.id]
+ return <article className="row"><button className="rowBody" onClick={()=>open(item)}><Picture item={item}/>
+   <div className="rowText"><strong>{item.name}</strong><div className="sub">{item.gu} {item.dong}{item.units?'  ·  '+kr(item.units)+'세대':item.year?'  ·  '+item.year+'년':''}</div>
+   {(started(r)||r?.mask===7||item.id[0]==='U')&&<div className="tags">{r?.mask===7?<span className="done"><Check size={13}/>퀘스트 완료</span>:started(r)?<span className="doing">진행 중 {count(r)}/3</span>:<span>직접 추가</span>}{r?.visit&&<span>임장 {r.visit.slice(5).replace('-','.')}</span>}</div>}
+   {records&&r?.note&&<p>{r.note}</p>}</div></button>
+   <StarBtn item={item} log={log} toggle={toggle}/>
+  </article>
+}
+function Nearby({item,stations}){
+ const near=useMemo(()=>{
+  const names=new Set()
+  return stations.map(([x,y,n])=>[n.replace(/역$/,'')+'역',Math.hypot(item.x-x,item.y-y)]).sort((a,b)=>a[1]-b[1])
+    .filter(([n,d])=>{if(names.has(n)||d>3000)return false;names.add(n);return true}).slice(0,2)
+ },[item,stations])
+ return <div className="resources">
+  {near.length>0&&<div><TrainFront size={16}/><span>{near.map(([n,d])=>n+' '+Math.max(10,Math.round(d/10)*10)+'m').join(' · ')}<small>지도 핀에서 역까지의 대략적인 직선거리</small></span></div>}
+  <a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do"><TrendingUp size={16}/> 국토교통부 실거래가 조회</a>
+ </div>
+}
+function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
+ const r=log[item.id]||base,n=count(r)
+ return <div className="detail" key={item.id}>
+  <div className="detailNav"><button onClick={back}><ChevronLeft size={20}/>목록</button><div><StarBtn item={item} log={log} toggle={toggle}/><button title="지도 보기" aria-label="상세 닫고 지도 보기" onClick={close}><X size={21}/></button></div></div>
+  <div className="detailScroll">
+  <div className="detailMain"><Picture item={item}/><div><small>{item.gu} {item.dong}</small><h2>{item.name}</h2></div></div>
+  {item.address&&<div className="address"><MapPin size={15}/>{item.address.replace(/^서울특별시 /,'')}</div>}
+  <div className="facts">{[[item.year,'준공',item.year+'년'],[item.units,'규모',item.units&&kr(item.units)+'세대'],[item.buildings,'동수',item.buildings+'개 동'],[item.heating,'난방',item.heating],[item.parking&&item.units&&item.parking/item.units>.05&&item.parking/item.units<10,'세대당 주차',(item.parking/item.units).toFixed(2)+'대']].filter(a=>a[0]).map(([,t,c])=><span key={t}>{t} <b>{c}</b></span>)}</div>
+  <Nearby item={item} stations={stations}/>
+  <div className={'questTop '+(n===3?'finished':'')}><h3>{n===3?<><Flag size={18} fill="currentColor"/> 퀘스트 완료!</>:'단지 퀘스트'}</h3><b>{n} / 3</b></div>
+  <div className={'track questTrack '+(n===3?'finished':'')}><i style={{width:(n/3*100)+'%'}}/></div>
+  {stages.map(([name,desc,xp],i)=><button key={name} className="mission" role="checkbox" aria-checked={!!(r.mask&(1<<i))} onClick={()=>change(item,{mask:r.mask^(1<<i)})}>
+   <i><Check size={16} strokeWidth={3}/></i><div><b>{name}</b><small>{desc}</small></div><span>+{xp} XP</span>
+  </button>)}
+  <section className="visit">
+   <button className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>change(item,{visit:r.visit?'':today()})}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>선택 · 방문 날짜를 기록해요.</small></div><span>+20 XP</span></button>
+   {r.visit&&<label>방문일<input aria-label="방문일" type="date" value={r.visit} max={today()} onChange={e=>{if(e.target.value&&e.target.value<=today())change(item,{visit:e.target.value})}}/></label>}
+  </section>
+  <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
+  <textarea value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={'예) 84㎡ 실거래가와 호가 차이, 출근 시간,\n현장에서 확인한 장단점을 적어보세요.'}/>
+  <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
+  {active(r)&&<button className="remove" onClick={()=>remove(item)}><Trash2 size={15}/>{r.custom?'추가한 단지 삭제':'이 단지 기록 초기화'}</button>}
+  <div className="spacer"/>
+  </div>
+ </div>
+}
+function Dialog({title,children,close,wide=false}){
+ const box=useRef()
+ useEffect(()=>{const prev=document.activeElement;const el=box.current;el.showModal();return()=>{el.close();prev?.focus?.({preventScroll:true})}},[])
+ return <dialog ref={box} className={wide?'wide':''} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===box.current)close()}}>
+  <div className="dialogBody"><div className="dialogHead"><h2>{title}</h2><button aria-label="닫기" onClick={close}><X size={22}/></button></div><div className="dialogScroll">{children}</div></div>
+ </dialog>
+}
+function Badges({stats,all,log,chooseGu}){
+ const cleared=all.filter(a=>log[a.id]?.mask===7),byGu={}
+ for(const a of all){const g=byGu[a.gu]??={all:0,done:0};g.all++;if(log[a.id]?.mask===7)g.done++}
+ const badges=[
+  ['첫 발걸음','첫 단지 퀘스트 완료',stats.done,1,Flag],
+  ['발로 뛴 탐험가','3개 단지 임장',stats.visit,3,Footprints],
+  ['꼼꼼한 기록가','탐험 노트 5개 작성',stats.note,5,NotebookPen],
+  ['동네 전문가','한 자치구에서 10개 완료',Math.max(0,...Object.values(byGu).map(g=>g.done)),10,Building2],
+  ['백 단지 정복','100개 단지 완료',stats.done,100,Medal],
+  ['서울 일주','25개 구에서 1개씩 완료',new Set(cleared.map(a=>a.gu)).size,25,Trophy]]
+ return <>
+ <div className="badgeRank"><img alt="" src={assetUrl('scout.webp')}/><div><b>Lv. {stats.level}　{title(stats.level)}</b><p>누적 {kr(stats.xp)} XP · 다음 레벨까지 {100-stats.xp%100} XP</p></div></div>
+ <h3>탐험 배지 <span>{badges.filter(a=>a[2]>=a[3]).length} / {badges.length}</span></h3>
+ <div className="badges">{badges.map(([name,desc,n,max,Icon])=><div className={n>=max?'unlocked':''} key={name}><i><Icon size={25} strokeWidth={2.3}/></i><b>{name}</b><small>{desc}</small><strong>{n>=max?'획득 완료':n+' / '+max}</strong></div>)}</div>
+ <h3>자치구별 탐험 <span>{kr(stats.done)} / {kr(all.length)}</span></h3>
+ <div className="guStats">{gus.map(g=><button onClick={()=>chooseGu(g)} key={g}>{g}<span>{byGu[g]?.done||0} / {byGu[g]?.all||0}</span></button>)}</div>
+ </>
+}
+function Help({sync,backup,restore}){
+ const picker=useRef()
+ const [feedback,report]=useState('')
+ async function handle(e){
+   const file=e.target.files?.[0]
+   e.target.value=''
+   if(!file)return
+   if(file.size>32*1024*1024){report('백업 파일이 너무 커요. 32MB 이하인 파일을 선택하세요.');return}
+   try{
+     const rows=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+     report(restore(rows))
+   }catch{report('파일을 읽을 수 없어요. 아파트퀘스트에서 저장한 JSON 파일을 선택하세요.')}
+ }
+ return <div className="help">
+  <h3><MapIcon size={20}/> 지도로 단지 찾기</h3><p>파란 숫자는 해당 지역의 단지 수예요. 누르면 지도가 확대되고, 건물 핀을 누르면 단지 퀘스트가 열려요. 동네나 단지명, 도로명으로도 검색할 수 있어요.</p>
+  <h3><Flag size={20}/> 퀘스트 완료하기</h3><p>단지 정보, 입지, 시세를 공부한 뒤 하나씩 체크하세요. 세 가지를 마치면 지도에 초록색 체크가 생기고 총 50 XP를 얻어요. 임장은 선택이며 20 XP를 더 받아요. 100 XP마다 레벨이 올라요.</p>
+  <h3><HardDrive size={20}/> 내 기록 보관</h3>
+  <p>기록은 현재 기기의 이 브라우저에만 저장돼요. 로그인이나 서버 동기화는 없어요. 브라우저 데이터를 지우거나 기기를 바꾸기 전, 내 기록을 파일로 저장하세요. 개인 노트가 담긴 백업 파일은 GitHub에 올리지 마세요.</p>
+  <div className="syncbox"><span>{sync}</span>
+   <button onClick={backup}><Download size={16}/> 내 기록 저장</button>
+   <button onClick={()=>picker.current.click()}><Upload size={16}/> 기록 불러오기</button>
+   <input hidden ref={picker} type="file" accept=".json,application/json" onChange={handle}/>
+  </div>
+  {feedback&&<p className="importmsg" role="status">{feedback}</p>}
+  <h3><Info size={20}/> 데이터 범위와 출처</h3>
+  <p>서울 25개 구의 공동주택·매매 기록을 단지명과 주소로 대조한 지도예요. 일부 재건축·신축·소규모 단지의 누락, 중복, 과거 명칭이나 위치 오차가 있을 수 있어요. 빠진 단지는 ‘단지 추가’로 등록하세요.</p>
+  <ul>
+   <li><a {...external} href="https://data.seoul.go.kr/dataList/OA-15818/S/1/datasetView.do">서울특별시 열린데이터광장 · 서울시 공동주택 아파트 정보</a> 2026년 12월 자료 2,871건. 일부 세대수는 2025년 자료로 보완.</li>
+   <li>국토교통부 2020~2024 아파트 매매 기록 4,267건 보완. <a {...external} href="https://www.kaggle.com/datasets/yschoe/seoul-apartment-trades">yschoe</a> · <a {...external} href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 좌표 변환 및 중복 정리.</li>
+   <li>위치 보완은 <a {...external} href="https://github.com/openaddresses/openaddresses/tree/master/sources/kr">행정안전부·서울시 도로명주소 (OpenAddresses)</a>, 주소가, Clustead, OpenStreetMap 자료를 이용했어요.</li>
+   <li>지도 © <a {...external} href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors · ODbL 1.0</a> (BBBike, Geofabrik, VersaTiles). 가공 자료 <button className="sourceBtn" onClick={()=>downloadAsset('base.bin')}>지형</button> · <button className="sourceBtn" onClick={()=>downloadAsset('local.bin')}>도로</button> · <button className="sourceBtn" onClick={()=>downloadAsset('labels.json')}>지명</button> · <button className="sourceBtn" onClick={()=>downloadAsset('apts.json')}>단지</button> · <button className="sourceBtn" onClick={()=>downloadAsset('sources.txt')}>형식</button></li>
+   <li>자치구 경계는 통계청 2013년 자료를 사용해 단순화·보정했어요. <a {...external} href="https://github.com/southkorea/seoul-maps">Lucy Park</a> · <button className="sourceBtn" onClick={()=>downloadAsset('boundaries-license.txt')}>Apache 2.0</button> / <button className="sourceBtn" onClick={()=>downloadAsset('font-license.txt')}>Pretendard</button> · <button className="sourceBtn" onClick={()=>downloadAsset('software-licenses.txt')}>오픈소스 고지</button></li>
+  </ul>
+ </div>
+}
+export default function Explorer(){
+ const [stations,setStations]=useState([])
+ const [data,setData]=useState([]),[failed,fail]=useState(false)
+ const [log,write,sync,keep]=useRecords()
+ const [q,query]=useState(''),[gu,region]=useState(''),[filter,status]=useState('all'),[sort,order]=useState(0)
+ const [page,tab]=useState('map'),[selected,choose]=useState(null),[sheet,expand]=useState(false)
+ const [popup,modal]=useState(''),[menu,drop]=useState(''),[batch,group]=useState(null),[limit,more]=useState(35)
+ const [toast,tell]=useState(''),[award,celebrate]=useState(''),[adding,add]=useState(false),[spot,pick]=useState(null)
+ const ctrl=useRef(),list=useRef(),timeout=useRef(),win=useRef(),search=useRef(),sortRef=useRef(),guRef=useRef()
+ useEffect(()=>{
+  readAsset('apts.json').then(arr=>setData(arr.map(enrich))).catch(()=>fail(true))
+ },[])
+ function notifier(text){tell(text);clearTimeout(timeout.current);timeout.current=setTimeout(()=>tell(''),2400)}
+ function change(a,delta){
+  const old=log[a.id]||base,now=write(a.id,delta),newXp=points(now)-points(old)
+  if(now.mask===7&&old.mask!==7){
+   celebrate(a.name);clearTimeout(win.current);win.current=setTimeout(()=>celebrate(''),2750)
+  }else if(newXp>0)notifier((delta.visit?'임장 기록 완료':'퀘스트 진행')+'  +'+newXp+' XP')
+  else if(newXp<0)notifier('체크를 해제했어요.  '+newXp+' XP')
+ }
+ function toggle(a){
+  const star=!log[a.id]?.star
+  write(a.id,{star})
+  notifier(star?'관심 단지에 추가했어요.':'관심 단지에서 해제했어요.')
+ }
+ const all=useMemo(()=>{
+  const extra=Object.values(log).filter(r=>r.custom).map((r,i)=>enrich(r.custom,i))
+  return extra.length?[...extra,...data]:data
+ },[data,log])
+ const stats=useMemo(()=>{
+  const r=Object.values(log),xp=r.reduce((s,r)=>s+points(r),0)
+  return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
+ },[log])
+ const results=useMemo(()=>{
+  const terms=q.trim().split(/\s+/).map(norm).filter(Boolean)
+  const rows=all.filter(a=>{
+   const r=log[a.id]
+   if(gu&&a.gu!==gu||page==='log'&&!active(r))return false
+   if(filter==='star'&&!r?.star||filter==='doing'&&!started(r)||filter==='done'&&r?.mask!==7||filter==='visit'&&!r?.visit)return false
+   if(terms.length&&!terms.every(term=>a.search.includes(term)||page==='log'&&norm(r?.note).includes(term))&&!a.search.includes(terms.join('')))return false
+   return true
+  })
+  if(sort===1)rows.sort((a,b)=>a.name.localeCompare(b.name,'ko'))
+  else if(sort===2)rows.sort((a,b)=>(b.year||0)-(a.year||0))
+  else if(sort===3)rows.sort((a,b)=>(log[b.id]?.at||0)-(log[a.id]?.at||0))
+  else rows.sort((a,b)=>(b.units||0)-(a.units||0))
+  return rows
+ },[all,q,gu,page,filter,sort,log])
+ const rows=batch||results
+ useEffect(()=>{more(35);if(list.current)list.current.scrollTop=0},[q,gu,filter,page,sort,batch])
+ useEffect(()=>{
+  if(!q.trim())return
+  const timer=setTimeout(()=>{if(results.length&&!selected)ctrl.current?.fit(results)},310)
+  return ()=>clearTimeout(timer)
+ },[q])
+ function reset(dest='map'){
+  tab(dest);region('');query('');status('all');order(dest==='map'?0:3);choose(null);group(null);drop('');modal('');add(false);expand(dest==='log');ctrl.current?.home()
+ }
+ function chooseGu(g){
+  drop('');modal('');choose(null);group(null);region(g);expand(false)
+  if(popup==='badges'){tab('map');status('all');order(0);query('')}
+  if(g)ctrl.current?.district(g)
+  else ctrl.current?.home()
+ }
+ function setFilter(k){
+  drop('');group(null);choose(null);status(k);expand(false)
+  if(gu)ctrl.current?.district(gu);else ctrl.current?.home()
+ }
+ function filterFromCard(k){
+  region('');query('');setFilter(k);ctrl.current?.home();expand(true)
+ }
+ function select(a){drop('');choose(a);expand(true);ctrl.current?.focus(a);search.current?.blur()}
+ function back(){choose(null);expand(true);if(q.trim()&&rows.length)ctrl.current?.fit(rows);else if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}
+ function overlap(items){group(items);choose(null);expand(true);ctrl.current?.fit(items,1.8)}
+ function backList(){group(null);if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}
+ function begin(){tab('map');region('');query('');status('all');choose(null);group(null);drop('');modal('');add(true);expand(false)}
+ function onPick(p){pick(p);modal('add')}
+ function create(e){
+  e.preventDefault();const form=new FormData(e.currentTarget)
+  const name=form.get('name').trim(),address=form.get('address').trim()
+  if(!name){e.currentTarget.elements.namedItem('name').focus();return}
+  const custom={...spot,name,id:'U'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),address,dong:''}
+  write(custom.id,{custom,star:true});modal('');add(false);select(enrich(custom,0));notifier('내 단지로 추가하고 관심 등록했어요.')
+ }
+ function erase(){
+  write(selected.id,{...base,custom:undefined});modal('');choose(null);group(null);expand(true);notifier('기록을 삭제했어요.')
+ }
+ function restore(input){
+  if(!data.length)return '지도 자료를 불러온 후 다시 시도하세요.'
+  const {updates,skipped,overwrites}=parseBackup(input,all,log)
+  const count=Object.keys(updates).length
+  if(!count)return '새로 적용할 기록이 없어요. 같은 기록과 이전 버전, 형식이 다른 항목은 건너뜁니다.'
+  const detail='백업에서 '+count+'개 단지를 불러올까요? 기존 기록 중 '+overwrites+'개를 파일의 더 최신 내용으로 바꿉니다. '+skipped+'개를 건너뜁니다.'
+  if(!window.confirm(detail))return '불러오기를 취소했어요.'
+  return keep(updates)?count+'개 단지의 기록을 불러왔어요. 내 기록에서 확인하세요.':'저장 공간이 부족해요. 브라우저를 닫기 전에 백업하세요.'
+ }
+ function backup(){
+  const data=all.filter(a=>active(log[a.id])).map(a=>({단지ID:a.id,단지명:a.name,자치구:a.gu,주소:a.address,위도:a.lat,경도:a.lng,관심:log[a.id].star,단지정보:!!(log[a.id].mask&1),입지분석:!!(log[a.id].mask&2),시세비교:!!(log[a.id].mask&4),임장일:log[a.id].visit,노트:log[a.id].note,기록일시:new Date(log[a.id].at).toISOString()}))
+  if(!data.length){modal('');notifier('아직 저장한 탐험 기록이 없어요.');return}
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='아파트퀘스트_'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ }
+ useEffect(()=>{
+  const hide=e=>{if(!sortRef.current?.contains(e.target)&&!guRef.current?.contains(e.target))drop('')}
+  const key=e=>{
+   if(e.key!=='Escape'||popup)return
+   if(menu)drop('');else if(adding)add(false);else if(selected)back();else if(sheet)expand(false)
+  }
+  window.addEventListener('pointerdown',hide);window.addEventListener('keydown',key)
+  return()=>{window.removeEventListener('pointerdown',hide);window.removeEventListener('keydown',key)}
+ },[popup,menu,selected,sheet,adding])
+ const recording=page==='log',badge=popup==='badges'
+ const scope=recording?[...states,['visit','임장',Footprints]]:states
+ const nav=<nav aria-label="주요 메뉴">
+  {[[MapIcon,'탐험 지도','map'],[BookMarked,'내 기록','log'],[Trophy,'업적','badges']].map(([Icon,n,k])=><button key={k} className={(badge?'badges':page)===k?'current':''} onClick={()=>k==='badges'?modal(k):reset(k)}><Icon size={20}/>{n}</button>)}
+ </nav>
+ const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label="아파트, 동네 검색" placeholder={recording?'단지명, 동네, 메모 검색':'아파트명, 동네, 주소 검색'} value={q}
+ onFocus={()=>{expand(true);group(null)}} onChange={e=>{query(e.target.value);group(null);expand(true);if(!e.target.value)gu?ctrl.current?.district(gu):ctrl.current?.home()}}
+ onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.target.blur();if(results.length===1)select(results[0]);else if(results.length)ctrl.current.fit(results)}}}/>
+ {q&&<button onClick={()=>{query('');if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}} aria-label="검색어 지우기"><X size={17}/></button>}</div>
+ const chips=<div className="filters">
+  <div className="guPick" ref={guRef}>
+   <button className={'pill region '+(gu?'accent':'')} aria-expanded={menu==='gu'} onClick={()=>drop(menu==='gu'?'':'gu')}><MapPin size={17}/>{gu||'서울 전체'}<ChevronDown size={16}/></button>
+   {menu==='gu'&&<div className="guMenu"><h3>지역 선택</h3><div>{['',...gus].map(g=><button key={g} className={g===gu?'accent':''} onClick={()=>chooseGu(g)}>{g||'서울 전체'}</button>)}</div></div>}
+  </div>
+  <div className="stateStrip">{scope.map(([k,n,Icon])=><button key={k} className={'pill '+k+(filter===k?' active':'')} aria-pressed={filter===k} onClick={()=>setFilter(k)}>{Icon&&<Icon size={16} strokeWidth={2.2}/>}{n}</button>)}</div>
+ </div>
+ return <main className={(sheet?'expanded ':'')+(selected?'chosen ':'')+(adding?'adding ':'')+(recording?'recording':'')}>
+ <header><button className="brand" onClick={()=>reset()}><img src={assetUrl('favicon.svg')} alt=""/>아파트퀘스트</button>{nav}
+  <div className="tools"><button className="helpBtn" aria-label="도움말 및 데이터" title="도움말 및 데이터" onClick={()=>modal('help')}><CircleHelp size={23}/></button>
+  <button className="primary add" onClick={begin}><Plus size={18} strokeWidth={2.5}/>단지 추가</button></div>
+ </header>
+ <div className="workspace">
+  <Atlas ctrl={ctrl} data={results} log={log} gu={gu} chooseGu={chooseGu} select={select} selected={selected} overlap={overlap} notifier={notifier} adding={adding} onPick={onPick} onStations={setStations}/>
+  {!adding&&chips}
+  {adding&&<section className="addTip"><MapPinPlus size={25}/><div><b>단지 위치를 지도에서 눌러주세요.</b><small>지도를 확대하면 더 정확하게 찍을 수 있어요.</small></div><button aria-label="단지 추가 취소" onClick={()=>add(false)}><X size={21}/></button></section>}
+  <aside className="side">
+   {selected?<Detail item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
+   <>
+   <Rank stats={stats} onStatus={filterFromCard} onOpen={()=>modal('badges')}/>
+   <section className="listing">
+    {searchField}
+    <button className="quick" onClick={()=>expand(true)}>
+     <img alt="" src={assetUrl('scout.webp')}/><div><b>Lv. {stats.level}　{title(stats.level)}</b><span>완료 {stats.done} · 진행 중 {stats.doing} · 관심 {stats.star}</span></div><strong><List size={17}/> 목록 {kr(rows.length)}</strong>
+    </button>
+    <div className="listHead">
+      {batch?<button className="backGroup" onClick={backList}><ChevronLeft size={19}/>이 위치의 단지 <b>{batch.length}</b></button>:
+      <h2>{recording?'내 기록':q?'검색 결과':gu||filter!=='all'?((gu?gu+' ':'')+(filter==='all'?'아파트':scope.find(t=>t[0]===filter)?.[1]+' 단지')):'아파트 목록'} <b>{kr(rows.length)}</b></h2>}
+      {!batch&&<div className="sort" ref={sortRef}><button aria-expanded={menu==='sort'} onClick={()=>drop(menu==='sort'?'':'sort')}>{orders[sort]}<ChevronDown size={16}/></button>
+       {menu==='sort'&&<div>{orders.map((name,i)=><button key={name} onClick={()=>{order(i);drop('')}} className={i===sort?'accent':''}>{name}{i===sort&&<Check size={15}/>}</button>)}</div>}
+      </div>}
+      <button className="fold" onClick={()=>expand(false)} aria-label="지도 보기"><ChevronDown size={20}/></button>
+    </div>
+    <div ref={list} className="entries" onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight+200>el.scrollHeight&&limit<rows.length)more(n=>n+35)}}>
+     {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={select} toggle={toggle} records={recording}/>)}
+     {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
+      <b>{recording&&!q&&!gu&&filter==='all'?'첫 단지를 기록해 보세요':q?'검색 결과가 없어요':'조건에 맞는 단지가 없어요'}</b>
+      <p>{recording&&!q?'관심 단지와 공부한 내용을 모아 볼 수 있어요.':q?'단지명이나 주소를 확인하거나 새 단지를 직접 추가하세요.':'다른 지역이나 진행 상태로 찾아보세요.'}</p>
+      <button onClick={()=>reset()}>전체 단지 보기</button>{q&&<button onClick={begin}>직접 추가</button>}</div>}
+    </div>
+   </section>
+   </>}
+  </aside>
+  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={()=>reset()}>표시할 단지가 없어요 · 전체 보기 <RotateCcw size={15}/></button>}
+ </div>
+ {sync.startsWith('저장 실패')&&<button className="storeWarn" onClick={()=>modal('help')}>{sync}</button>}
+ {toast&&!award&&<div className="toast" role="status">{toast}</div>}
+ {award&&<div className="reward" role="status"><div className="burst">{Array.from({length:26},(_,i)=><i key={i} style={{'--r':(i*13.85)+'deg','--l':(75+(i*37)%155)+'px','--c':['#4673ff','#ffb944','#19c292','#f081af'][i%4]}}/>)}</div><div className="prize"><Trophy size={34} fill="#ffdf68" stroke="#ec9d09"/><div><b>퀘스트 완료!</b><p>{award} · 50 XP 획득</p></div></div></div>}
+ {popup==='badges'&&<Dialog title="나의 업적" wide close={()=>modal('')}><Badges all={all} log={log} stats={stats} chooseGu={chooseGu}/></Dialog>}
+ {popup==='help'&&<Dialog title="아파트퀘스트 이용 안내" close={()=>modal('')}><Help sync={sync} restore={restore} backup={backup}/></Dialog>}
+ {popup==='add'&&spot&&<Dialog title="새 단지 추가" close={()=>modal('')}><form className="newPlace" onSubmit={create}>
+   <div className="pinAddress"><MapPin size={18}/>서울특별시 {spot.gu} · 선택한 지도 위치</div>
+   <label>아파트 이름<input name="name" required maxLength={65} pattern=".*\S.*" placeholder="아파트 이름을 입력하세요"/></label>
+   <label>상세 주소 (선택)<input name="address" maxLength={160} placeholder="도로명 또는 지번 주소"/></label>
+   <div className="actions"><button type="button" onClick={()=>modal('')}>위치 다시 선택</button><button className="primary" type="submit">내 단지에 추가</button></div>
+  </form></Dialog>}
+ {popup==='remove'&&selected&&<Dialog title={log[selected.id]?.custom?'단지를 삭제할까요?':'기록을 초기화할까요?'} close={()=>modal('')}><p className="warn">{selected.name}의 관심 표시와 퀘스트, 임장일, 노트가 모두 지워지고 경험치가 차감됩니다.</p><div className="actions"><button onClick={()=>modal('')}>취소</button><button className="danger" onClick={erase}>삭제</button></div></Dialog>}
+ </main>
+}
