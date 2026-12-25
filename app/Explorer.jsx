@@ -256,13 +256,13 @@ export default function Explorer(){
   tab(dest);region('');query('');status('all');order(dest==='map'?0:3);choose(null);group(null);drop('');modal('');add(false);expand(dest==='log');ctrl.current?.home()
  }
  function chooseGu(g){
-  drop('');modal('');choose(null);group(null);region(g);expand(false)
+  drop('');modal('');choose(null);group(null);region(g);expand(page==='log'&&sheet)
   if(popup==='badges'){tab('map');status('all');order(0);query('')}
   if(g)ctrl.current?.district(g)
   else ctrl.current?.home()
  }
  function setFilter(k){
-  drop('');group(null);choose(null);status(k);expand(false)
+  drop('');group(null);choose(null);status(k);expand(page==='log'&&sheet)
   if(gu)ctrl.current?.district(gu);else ctrl.current?.home()
  }
  function filterFromCard(k){
@@ -309,11 +309,14 @@ export default function Explorer(){
   return()=>{window.removeEventListener('pointerdown',hide);window.removeEventListener('keydown',key)}
  },[popup,menu,selected,sheet,adding])
  const recording=page==='log',badge=popup==='badges'
+ const hasRecords=recording&&!rows.length&&Object.values(log).some(active)
+ const recordAction=hasRecords?'내 기록 전체 보기':'단지 찾기'
+ function showRecordsOrMap(){reset(hasRecords?'log':'map')}
  const scope=recording?[...states,['visit','임장',Footprints]]:states
  const nav=<nav aria-label="주요 메뉴">
   {[[MapIcon,'탐험 지도','map'],[BookMarked,'내 기록','log'],[Trophy,'업적','badges']].map(([Icon,n,k])=><button key={k} className={(badge?'badges':page)===k?'current':''} onClick={()=>k==='badges'?modal(k):reset(k)}><Icon size={20}/>{n}</button>)}
  </nav>
- const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label="아파트, 동네 검색" placeholder={recording?'단지명, 동네, 메모 검색':'아파트명, 동네, 주소 검색'} value={q}
+ const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label={recording?'단지명, 동네, 메모 검색':'아파트, 동네 검색'} placeholder={recording?'단지명, 동네, 메모 검색':'아파트명, 동네, 주소 검색'} value={q}
  onFocus={()=>{expand(true);group(null)}} onChange={e=>{query(e.target.value);group(null);expand(true);if(!e.target.value)gu?ctrl.current?.district(gu):ctrl.current?.home()}}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.target.blur();if(results.length===1)select(results[0]);else if(results.length)ctrl.current.fit(results)}}}/>
  {q&&<button onClick={()=>{query('');if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}} aria-label="검색어 지우기"><X size={17}/></button>}</div>
@@ -354,14 +357,20 @@ export default function Explorer(){
     <div ref={list} className="entries" onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight+200>el.scrollHeight&&limit<rows.length)more(n=>n+35)}}>
      {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={select} toggle={toggle} records={recording}/>)}
      {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
-      <b>{recording&&!q&&!gu&&filter==='all'?'첫 단지를 기록해 보세요':q?'검색 결과가 없어요':'조건에 맞는 단지가 없어요'}</b>
-      <p>{recording&&!q?'관심 단지와 공부한 내용을 모아 볼 수 있어요.':q?'단지명이나 주소를 확인하거나 새 단지를 직접 추가하세요.':'다른 지역이나 진행 상태로 찾아보세요.'}</p>
-      <button onClick={()=>reset()}>전체 단지 보기</button>{q&&<button onClick={begin}>직접 추가</button>}</div>}
+      {recording?<>
+       <b>{hasRecords?'조건에 맞는 기록이 없어요':'아직 저장한 기록이 없어요'}</b>
+       <p>{hasRecords?(gu||filter!=='all'?'지역이나 진행 상태를 바꿔 보세요.':'단지명이나 메모에서 ‘공원’처럼 짧은 단어로 찾아보세요.'):'단지를 찾아 별표를 누르면 여기에 모여요.'}</p>
+       <button style={{minHeight:44}} onClick={showRecordsOrMap}>{recordAction}</button>
+      </>:<>
+       <b>{q?'검색 결과가 없어요':'조건에 맞는 단지가 없어요'}</b>
+       <p>{q?'단지명이나 주소를 확인하거나 새 단지를 직접 추가하세요.':'다른 지역이나 진행 상태로 찾아보세요.'}</p>
+       <button onClick={()=>reset()}>전체 단지 보기</button>{q&&<button onClick={begin}>직접 추가</button>}
+      </>}</div>}
     </div>
    </section>
    </>}
   </aside>
-  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={()=>reset()}>표시할 단지가 없어요 · 전체 보기 <RotateCcw size={15}/></button>}
+  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={showRecordsOrMap}>{recording?recordAction:'표시할 단지가 없어요 · 전체 보기'} <RotateCcw size={15}/></button>}
  </div>
  {sync.startsWith('저장 실패')&&<button className="storeWarn" onClick={()=>modal('help')}>{sync}</button>}
  {toast&&!award&&<div className="toast" role="status">{toast}</div>}
