@@ -134,7 +134,8 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   </section>
   <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
   {visitPrompt&&<p className="questHint">단지까지 걸어 보니 어땠나요? 경사나 차 소리처럼 직접 느낀 점을 한 줄 남겨 보세요.</p>}
-  <textarea ref={note} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':exampleIndex<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[exampleIndex].example}/>
+  {opened!==null&&<p id="noteHint" className="questHint"><b>{stages[opened][0]} 예시</b> · {lessons[opened].example}</p>}
+  <textarea ref={note} aria-describedby={opened!==null?'noteHint':undefined} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={opened!==null?'직접 확인한 내용을 적어 보세요.':visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':exampleIndex<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[exampleIndex].example}/>
   <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
   {active(r)&&<button className="remove" onClick={()=>remove(item)}><Trash2 size={15}/>{r.custom?'추가한 단지 삭제':'이 단지 기록 초기화'}</button>}
   <div className="spacer"/>
