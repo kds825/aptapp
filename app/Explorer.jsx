@@ -82,7 +82,13 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
  const lessons=studySteps(item,near)
  const next=stages.findIndex((_,i)=>!(r.mask&(1<<i)))
  const [opened,show]=useState(null)
- const visitPrompt=r.visit&&opened!==next
+ const exampleIndex=opened??next
+ const visitPrompt=r.visit&&opened===null
+ const guide=useRef(null)
+ useEffect(()=>{
+  const card=guide.current
+  if(card)card.scrollIntoView({block:card.offsetHeight>card.parentElement.clientHeight?'start':'nearest'})
+ },[opened])
  const note=useRef(null)
  function writeNote(){
   // 기존 메모를 그대로 두고 맨 끝에서 이어 쓰도록 합니다.
@@ -100,24 +106,26 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   <Nearby near={near}/>
   <div className={'questTop '+(n===3?'finished':'')}><h3>{n===3?<><Flag size={18} fill="currentColor"/> 퀘스트 완료!</>:'단지 퀘스트'}</h3><b>{n} / 3</b></div>
   <div className={'track questTrack '+(n===3?'finished':'')}><i style={{width:(n/3*100)+'%'}}/></div>
-  <p className="questHint">{n===3?'세 가지를 마쳤어요! 총 50 XP · 현장 방문은 선택이에요.':'공부한 항목을 눌러 체크하세요. 순서는 자유예요.'}</p>
+  <p className="questHint">{n===3?'세 가지를 마쳤어요! 총 50 XP · 현장 방문은 선택이에요.':'제목을 눌러 예시를 보고, 공부를 마치면 왼쪽에 체크하세요.'}</p>
   {stages.map(([name,desc,xp],i)=>{
-    const current=next===i,lesson=lessons[i]
-    return <div key={name} className={'studyStep'+(current?' nextStep':'')}>
-     <button className="mission" role="checkbox" aria-checked={!!(r.mask&(1<<i))} onClick={()=>{show(null);change(item,{mask:r.mask^(1<<i)})}}>
-      <i><Check size={16} strokeWidth={3}/></i><div><b>{name}</b><small>{current?lesson.question:desc}</small></div><span>+{xp} XP</span>
-     </button>
-     {current&&<>
-      <button className="studyToggle" aria-expanded={opened===i} aria-controls="studyExample" onClick={()=>show(opened===i?null:i)}>
-       <BookOpen size={15}/>{opened===i?'가이드 접기':'공부 방법과 예시'}<ChevronDown size={15}/>
+    const expanded=opened===i,current=exampleIndex===i,lesson=lessons[i]
+    const done=!!(r.mask&(1<<i))
+    return <div key={name} ref={expanded?guide:null} className={'studyStep'+(current?' nextStep':'')}>
+     <div style={{display:'flex',alignItems:'flex-start'}}>
+      <button className="mission" style={{width:44,height:46,flexShrink:0,marginLeft:-10}} role="checkbox" aria-label={name+' 완료'} aria-checked={done} onClick={()=>{show(null);change(item,{mask:r.mask^(1<<i)})}}>
+       <i><Check size={16} strokeWidth={3}/></i>
       </button>
-      <div id="studyExample" hidden={opened!==i}>
+      <button className="mission" style={{border:0,paddingBottom:13}} aria-expanded={expanded} aria-label={name+' 공부 방법과 예시'} aria-controls={expanded?'studyExample':undefined} onClick={()=>show(expanded?null:i)}>
+       <div><b>{name} <ChevronDown size={16} color="var(--blue)" style={{transform:expanded?'rotate(180deg)':undefined}}/></b><small>{current?lesson.question:desc}</small></div>
+       <span>{done?'완료':'+'+xp+' XP'}</span>
+      </button>
+     </div>
+     {expanded&&<div id="studyExample">
        <p>{lesson.tip}</p>
        {i===2&&<a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do">국토교통부 실거래가 조회 ↗</a>}
        <div className="noteExample"><b>한 줄 메모 예시</b><p>{lesson.example}</p></div>
        <button className="goNote" onClick={writeNote}><NotebookPen size={16}/>탐험 노트에 쓰기</button>
-      </div>
-     </>}
+     </div>}
     </div>
   })}
   <section className="visit">
@@ -126,7 +134,7 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   </section>
   <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
   {visitPrompt&&<p className="questHint">단지까지 걸어 보니 어땠나요? 경사나 차 소리처럼 직접 느낀 점을 한 줄 남겨 보세요.</p>}
-  <textarea ref={note} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':next<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[next].example}/>
+  <textarea ref={note} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':exampleIndex<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[exampleIndex].example}/>
   <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
   {active(r)&&<button className="remove" onClick={()=>remove(item)}><Trash2 size={15}/>{r.custom?'추가한 단지 삭제':'이 단지 기록 초기화'}</button>}
   <div className="spacer"/>
