@@ -1,0 +1,10 @@
+Seoul map and geospatial extracts © OpenStreetMap contributors under ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+BBBike Seoul, Geofabrik South Korea and VersaTiles; clipped by Seoul extent, simplified and reprojected.
+base.bin, local.bin are sequences of little-endian uint16 layer index, uint16 point count, then pairs of int16 x and y in metres.
+x=(longitude-126.98)*88300, y=(37.55-latitude)*111100. First three layers use closed rings, remainder are line strings.
+Layer indices 0–13: forest, park, water, stream, rail, subway, tunnel, motorway, trunk, primary, secondary, tertiary, link, local.
+labels.json: [x,y,label,category]; districts.json: simplified, datum-adjusted 2013 KOSTAT gu boundaries via Lucy Park, southkorea/seoul-maps, Apache 2.0 (boundaries-license.txt).
+apts.json: Seoul OA-15818 apartment data (Dec 2026), MoLIT 2020–2024 transactions via yschoe (CC BY 4.0, https://www.kaggle.com/datasets/yschoe/seoul-apartment-trades),
+MOIS/Seoul addresses via OpenAddresses, OSM, jusoga and Clustead. Matched by address, coordinates adjusted and duplicates removed. Locations may be approximate.
