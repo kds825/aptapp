@@ -156,7 +156,7 @@ function Badges({stats,all,log,chooseGu}){
  <div className="guStats">{gus.map(g=><button onClick={()=>chooseGu(g)} key={g}>{g}<span>{byGu[g]?.done||0} / {byGu[g]?.all||0}</span></button>)}</div>
  </>
 }
-function Help({sync,backup,restore}){
+function BackupPanel({sync,backup,restore}){
  const picker=useRef()
  const [feedback,report]=useState('')
  async function handle(e){
@@ -170,16 +170,22 @@ function Help({sync,backup,restore}){
    }catch{report('파일을 읽을 수 없어요. 아파트퀘스트에서 저장한 JSON 파일을 선택하세요.')}
  }
  return <div className="help">
-  <h3><MapIcon size={20}/> 지도로 단지 찾기</h3><p>파란 숫자는 해당 지역의 단지 수예요. 누르면 지도가 확대되고, 건물 핀을 누르면 단지 퀘스트가 열려요. 동네나 단지명, 도로명으로도 검색할 수 있어요.</p>
-  <h3><Flag size={20}/> 퀘스트 완료하기</h3><p>단지 정보, 입지, 시세를 공부한 뒤 하나씩 체크하세요. 세 가지를 마치면 지도에 초록색 체크가 생기고 총 50 XP를 얻어요. 임장은 선택이며 20 XP를 더 받아요. 100 XP마다 레벨이 올라요.</p>
-  <h3><HardDrive size={20}/> 내 기록 보관</h3>
-  <p>기록은 현재 기기의 이 브라우저에만 저장돼요. 로그인이나 서버 동기화는 없어요. 브라우저 데이터를 지우거나 기기를 바꾸기 전, 내 기록을 파일로 저장하세요. 개인 노트가 담긴 백업 파일은 GitHub에 올리지 마세요.</p>
+  <p>기록은 이 브라우저에만 남아요. 기기를 바꾸기 전에 전체 기록을 파일로 저장하세요.</p>
   <div className="syncbox"><span>{sync}</span>
-   <button onClick={backup}><Download size={16}/> 내 기록 저장</button>
-   <button onClick={()=>picker.current.click()}><Upload size={16}/> 기록 불러오기</button>
+   <button style={{minHeight:44}} onClick={backup}><Download size={16}/> 내 기록 저장</button>
+   <button style={{minHeight:44}} onClick={()=>picker.current.click()}><Upload size={16}/> 기록 불러오기</button>
    <input hidden ref={picker} type="file" accept=".json,application/json" onChange={handle}/>
   </div>
   {feedback&&<p className="importmsg" role="status">{feedback}</p>}
+  <p>새 기기에서 ‘기록 불러오기’를 누르고 저장한 .json 파일을 고르세요. 노트도 들어 있으니 파일은 혼자 보관하세요.</p>
+ </div>
+}
+function Help({sync,backup,restore}){
+ return <div className="help">
+  <h3><MapIcon size={20}/> 지도로 단지 찾기</h3><p>파란 숫자는 해당 지역의 단지 수예요. 누르면 지도가 확대되고, 건물 핀을 누르면 단지 퀘스트가 열려요. 동네나 단지명, 도로명으로도 검색할 수 있어요.</p>
+  <h3><Flag size={20}/> 퀘스트 완료하기</h3><p>단지 정보, 입지, 시세를 공부한 뒤 하나씩 체크하세요. 세 가지를 마치면 지도에 초록색 체크가 생기고 총 50 XP를 얻어요. 임장은 선택이며 20 XP를 더 받아요. 100 XP마다 레벨이 올라요.</p>
+  <h3><HardDrive size={20}/> 내 기록 보관</h3>
+  <BackupPanel sync={sync} restore={restore} backup={backup}/>
   <h3><Info size={20}/> 데이터 범위와 출처</h3>
   <p>서울 25개 구의 공동주택·매매 기록을 단지명과 주소로 대조한 지도예요. 일부 재건축·신축·소규모 단지의 누락, 중복, 과거 명칭이나 위치 오차가 있을 수 있어요. 빠진 단지는 ‘단지 추가’로 등록하세요.</p>
   <ul>
@@ -339,6 +345,7 @@ export default function Explorer(){
     <div className="listHead">
       {batch?<button className="backGroup" onClick={backList}><ChevronLeft size={19}/>이 위치의 단지 <b>{batch.length}</b></button>:
       <h2>{recording?'내 기록':q?'검색 결과':gu||filter!=='all'?((gu?gu+' ':'')+(filter==='all'?'아파트':scope.find(t=>t[0]===filter)?.[1]+' 단지')):'아파트 목록'} <b>{kr(rows.length)}</b></h2>}
+      {recording&&!batch&&<button style={{color:'var(--blue)',minWidth:44,minHeight:44,fontSize:'.9rem'}} onClick={()=>modal('backup')} aria-label="백업 및 불러오기">백업</button>}
       {!batch&&<div className="sort" ref={sortRef}><button aria-expanded={menu==='sort'} onClick={()=>drop(menu==='sort'?'':'sort')}>{orders[sort]}<ChevronDown size={16}/></button>
        {menu==='sort'&&<div>{orders.map((name,i)=><button key={name} onClick={()=>{order(i);drop('')}} className={i===sort?'accent':''}>{name}{i===sort&&<Check size={15}/>}</button>)}</div>}
       </div>}
@@ -360,6 +367,7 @@ export default function Explorer(){
  {toast&&!award&&<div className="toast" role="status">{toast}</div>}
  {award&&<div className="reward" role="status"><div className="burst">{Array.from({length:26},(_,i)=><i key={i} style={{'--r':(i*13.85)+'deg','--l':(75+(i*37)%155)+'px','--c':['#4673ff','#ffb944','#19c292','#f081af'][i%4]}}/>)}</div><div className="prize"><Trophy size={34} fill="#ffdf68" stroke="#ec9d09"/><div><b>퀘스트 완료!</b><p>{award} · 50 XP 획득</p></div></div></div>}
  {popup==='badges'&&<Dialog title="나의 업적" wide close={()=>modal('')}><Badges all={all} log={log} stats={stats} chooseGu={chooseGu}/></Dialog>}
+ {popup==='backup'&&<Dialog title="내 기록 백업 및 불러오기" close={()=>modal('')}><BackupPanel sync={sync} restore={restore} backup={backup}/></Dialog>}
  {popup==='help'&&<Dialog title="아파트퀘스트 이용 안내" close={()=>modal('')}><Help sync={sync} restore={restore} backup={backup}/></Dialog>}
  {popup==='add'&&spot&&<Dialog title="새 단지 추가" close={()=>modal('')}><form className="newPlace" onSubmit={create}>
    <div className="pinAddress"><MapPin size={18}/>서울특별시 {spot.gu} · 선택한 지도 위치</div>
