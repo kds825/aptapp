@@ -93,11 +93,16 @@ function Nearby({near}){
   <a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do"><TrendingUp size={16}/> 국토교통부 실거래가 조회</a>
  </div>
 }
+// 당산동5가처럼 숫자가 들어간 동네도 상세 주소와 구분합니다.
+function isNeighborhoodAddress(item){
+ return !!item.dong&&item.address==='서울특별시 '+item.gu+' '+item.dong
+}
 // 현재 단지에서 실제로 확인할 수 있는 정보로 다음 질문을 만듭니다.
 function studySteps(item,near){
  const facts=[item.year&&item.year+'년 준공',item.units&&kr(item.units)+'세대'].filter(Boolean)
  const missing=[!item.year&&'준공 연도',!item.units&&'세대수'].filter(Boolean).join('와 ')
  const ask=[!item.year&&'몇 년에 준공됐나요?',!item.units&&'모두 몇 세대인가요?'].filter(Boolean).join(' ')
+ const areaOnly=isNeighborhoodAddress(item)
  const station=near[0]?.[0]
  const ratio=item.units&&item.parking/item.units
  const parking=ratio>.05&&ratio<10?'세대당 주차 '+ratio.toFixed(2)+'대':'주차 공간은 별도 확인'
@@ -111,12 +116,14 @@ function studySteps(item,near){
   },
   {
    question:'단지 입구에서 '+(station||'가까운 정류장')+'까지 걸어서 몇 분 걸릴까요?',
-   tip:(station?'역까지의 거리는 직선거리예요. ':'')+'지도 앱에 아래 '+(item.address?'주소를':'단지명을')+' 붙여 넣고 ‘도보’를 선택하세요. 단지 입구부터 걸리는 시간과 횡단보도 수를 확인해 보세요.',
+   tip:(station?'역까지의 거리는 직선거리예요. ':'')+(areaOnly
+    ? '지도 앱에 아래 검색어를 붙여 넣고 단지 위치를 확인하세요. 입구에서 ‘도보’로 걸리는 시간과 횡단보도 수를 살펴보세요.'
+    : '지도 앱에 아래 '+(item.address?'주소를':'단지명을')+' 붙여 넣고 ‘도보’를 선택하세요. 단지 입구부터 걸리는 시간과 횡단보도 수를 확인해 보세요.'),
    example:(station||'정류장')+'까지 도보 ___분 · 횡단보도 ___개 · 가는 길에 보이는 곳 ___'
   },
   {
    question:'같은 전용면적의 실거래가와 호가는 얼마나 다른가요?',
-   tip:'실거래가는 계약한 가격, 호가는 집주인이 원하는 가격이에요. '+(item.address?'주소가 맞는지 먼저 확인하세요. ':'')+'전용면적(집 안 넓이)이 같은 매물과 최근 거래를 비교할 때 층과 계약일도 보세요.',
+   tip:'실거래가는 계약한 가격, 호가는 집주인이 원하는 가격이에요. '+(areaOnly?'동네와 단지명이 맞는지 확인하세요. ':item.address?'주소가 맞는지 먼저 확인하세요. ':'')+'전용면적(집 안 넓이)이 같은 매물과 최근 거래를 비교할 때 층과 계약일도 보세요.',
    example:'전용 ___㎡ · ___월 ___층 실거래가 ___억 원 · 현재 ___층 호가 ___억 원'
   }
  ]
@@ -128,18 +135,19 @@ function PlaceCopy({item,showName}){
   const timer=setTimeout(()=>setStatus(''),2500)
   return ()=>clearTimeout(timer)
  },[status])
- const label=item.address?'주소':'단지명'
- const place=item.address||item.name
+ const areaOnly=isNeighborhoodAddress(item)
+ const label=areaOnly?'검색어':item.address?'주소':'단지명'
+ const place=areaOnly?item.address+' '+item.name:item.address||item.name
  async function copy(){
   try{
    await navigator.clipboard.writeText(place)
    setStatus('복사 완료')
   }catch{
-   setStatus('직접 복사하려면 '+(item.address?'주소를':'단지명을')+' 길게 누르거나 드래그하세요.')
+   setStatus('직접 복사하려면 '+label+(label==='단지명'?'을':'를')+' 길게 누르거나 드래그하세요.')
   }
  }
  return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{showName&&item.address&&<><b>{item.name}</b><br/></>}{place}</span>
+  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{showName&&item.address&&!areaOnly&&<><b>{item.name}</b><br/></>}{place}</span>
   <button className="goNote" style={{width:'auto',minWidth:76}} onClick={copy} aria-live="polite">{status==='복사 완료'?status:label+' 복사'}</button>
   {status&&status!=='복사 완료'&&<small role="status" style={{paddingBottom:8,color:'#2359ce'}}>{status}</small>}
  </div>
