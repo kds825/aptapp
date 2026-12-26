@@ -242,7 +242,11 @@ export default function Explorer(){
   return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
  },[log])
  const {results,wider}=useMemo(()=>{
-  const terms=q.trim().split(/\s+/).map(norm).filter(Boolean)
+  // 자치구 앞의 서울 표기만 생략해 ‘서울’로 시작하는 단지명은 그대로 찾습니다.
+  const input=q.trim()
+  const local=input.replace(/^서울(?:특별시|시)?\s*/,'')
+  const text=gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
+  const terms=text.split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
   const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&norm(log[a.id]?.note).includes(t))||a.search.includes(joined)
   const rows=all.filter(a=>{
