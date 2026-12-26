@@ -248,7 +248,7 @@ function BackupPanel({sync,backup,restore,total}){
    <input hidden ref={picker} type="file" accept=".json,application/json" onChange={handle}/>
   </div>
   {feedback&&<p className="importmsg" role="status">{feedback}</p>}
-  <p>불러올 때는 아파트퀘스트에서 저장한 .json 파일을 고르세요. 노트도 들어 있으니 혼자 보관하세요.</p>
+  <p>아파트퀘스트에서 저장한 .json 파일을 고르세요. 불러오면 내 기록 전체가 열려요. 노트가 담긴 파일은 혼자 보관하세요.</p>
  </div>
 }
 function Help(props){
@@ -393,7 +393,12 @@ export default function Explorer(){
   if(!count)return '새로 적용할 기록이 없어요. 같은 기록과 이전 버전, 형식이 다른 항목은 건너뜁니다.'
   const detail='백업에서 '+count+'개 단지를 불러올까요? 기존 기록 중 '+overwrites+'개를 파일의 더 최신 내용으로 바꿉니다. '+skipped+'개를 건너뜁니다.'
   if(!window.confirm(detail))return '불러오기를 취소했어요.'
-  return keep(updates)?count+'개 단지의 기록을 불러왔어요. 내 기록에서 확인하세요.':'저장 공간이 부족해요. 브라우저를 닫기 전에 백업하세요.'
+  if(!keep(updates))return '저장 공간이 부족해요. 브라우저를 닫기 전에 백업하세요.'
+  // 이전 검색어나 필터 때문에 방금 불러온 기록이 가려지지 않도록 합니다.
+  reset('log')
+  if(list.current)list.current.scrollTop=0
+  notifier(kr(count)+'개 단지의 기록을 불러왔어요.')
+  return ''
  }
  // 검색과 필터에 관계없이 백업할 단지 수와 파일 내용을 일치시킵니다.
  const itemsToSave=popup==='backup'||popup==='help'?all.filter(a=>active(log[a.id])):[]
