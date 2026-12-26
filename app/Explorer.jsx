@@ -73,6 +73,12 @@ function matchesPlace(item,query){
  return [dong+rest,town+rest].some(place=>
   place.startsWith(query)||(gu+place).startsWith(query)||(district+place).startsWith(query))
 }
+// 주소의 숫자와 섞이지 않도록 검색어 전체가 날짜일 때만 방문일을 찾습니다.
+function visitQuery(input){
+ const date=input.match(/^(?:(\d{4})[./년-]\s*)?(\d{1,2})[./월-]\s*(\d{1,2})[.일]?$/)
+ if(!date||+date[2]<1||+date[2]>12||+date[3]<1||+date[3]>31)return ''
+ return (date[1]?date[1]+'-':'')+date[2].padStart(2,'0')+'-'+date[3].padStart(2,'0')
+}
 function Row({item,log,open,toggle,records,terms,sameName}){
  const r=log[item.id]
  const address=(item.address||'').replace(/^서울특별시 /,'')
@@ -82,7 +88,7 @@ function Row({item,log,open,toggle,records,terms,sameName}){
  return <article className="row"><button className="rowBody" onClick={()=>open(item)}><Picture item={item}/>
    <div className="rowText"><strong>{item.name}</strong><div className="sub">{item.gu} {item.dong}{item.units?'  ·  '+kr(item.units)+'세대':item.year?'  ·  '+item.year+'년':''}</div>
    {showStreet&&<div className="sub" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{street}</div>}
-   {(started(r)||r?.mask===7||item.id[0]==='U')&&<div className="tags">{r?.mask===7?<span className="done"><Check size={13}/>퀘스트 완료</span>:started(r)?<span className="doing">진행 중 {count(r)}/3</span>:<span>직접 추가</span>}{r?.visit&&<span>임장 {r.visit.slice(5).replace('-','.')}</span>}</div>}
+   {(started(r)||r?.mask===7||item.id[0]==='U')&&<div className="tags" style={{flexWrap:'wrap'}}>{r?.mask===7?<span className="done"><Check size={13}/>퀘스트 완료</span>:started(r)?<span className="doing">진행 중 {count(r)}/3</span>:<span>직접 추가</span>}{r?.visit&&<span>임장 {(records?r.visit:r.visit.slice(5)).replace(/-/g,'.')}</span>}</div>}
    {records&&r?.note&&<NotePreview note={r.note} terms={terms.filter(t=>!item.search.includes(t))}/>}</div></button>
    <StarBtn item={item} log={log} toggle={toggle} location={sameName?' '+(address||item.gu+' '+item.dong):''}/>
   </article>
@@ -357,6 +363,7 @@ export default function Explorer(){
   const r=Object.values(log),xp=r.reduce((s,r)=>s+points(r),0)
   return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
  },[log])
+ const visitDate=page==='log'&&visitQuery(q.trim())
  const {results,wider,inRecords,terms}=useMemo(()=>{
   // 자치구 앞의 서울 표기만 생략해 ‘서울’로 시작하는 단지명은 그대로 찾습니다.
   const input=q.trim()
@@ -370,7 +377,9 @@ export default function Explorer(){
    const road=(a.address||'').replace(/^서울특별시 /,'').replace(/\s+/g,'')
    return road===address||road===a.gu+address||a.gu+road===address
   }):[]
-  const matches=exact.length
+  const matches=visitDate
+   ? a=>log[a.id]?.visit?.endsWith(visitDate)||filter!=='visit'&&log[a.id]?.note?.includes(input)
+   : exact.length
    ? a=>exact.includes(a)||page==='log'&&norm(log[a.id]?.note).includes(joined)
    : a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)||matchesPlace(a,joined)
   const rows=all.filter(a=>{
@@ -388,7 +397,7 @@ export default function Explorer(){
   const wider=terms.length&&!rows.length&&(page==='log'||filtered)?all.filter(matches):[]
   const saved=page==='log'&&filtered?wider.filter(a=>active(log[a.id])):[]
   return {results:rows,terms,wider:saved.length?saved:wider,inRecords:saved.length>0}
- },[all,q,gu,page,filter,sort,log])
+ },[all,q,gu,page,filter,sort,log,visitDate])
  const rows=batch||results
  // 같은 이름의 단지가 다음 화면에 있어도 첫 결과부터 주소를 표시합니다.
  const repeatedNames=useMemo(()=>{
@@ -508,7 +517,7 @@ export default function Explorer(){
   if(!recording&&results.length===1)return
   if(gu)ctrl.current?.district(gu);else ctrl.current?.home()
  }
- const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label={recording?'단지명, 동네, 메모 검색':'아파트, 동네 검색'} placeholder={recording?'단지명, 동네, 메모 속 단어':'아파트명, 동네, 주소 검색'} value={q}
+ const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label={recording?'단지명, 동네, 메모, 방문일 검색':'아파트, 동네 검색'} placeholder={visiting?'단지명, 메모, 방문일(예 5.12)':recording?'단지명, 동네, 메모 속 단어':'아파트명, 동네, 주소 검색'} value={q}
  onFocus={()=>{expand(true);group(null)}} onChange={e=>{expand(true);if(!e.target.value){clearSearch();return}query(e.target.value);group(null)}}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.target.blur();if(results.length===1)select(results[0]);else if(results.length)ctrl.current.fit(results)}}}/>
  {q&&<button onClick={clearSearch} style={{width:44,height:44,marginRight:-12,flexShrink:0}} aria-label="검색어 지우기"><X size={17}/></button>}</div>
@@ -561,6 +570,10 @@ export default function Explorer(){
        <b>{inRecords?'내 기록에':recording?'탐험 지도에':'서울 전체에'} 일치하는 단지가 {kr(wider.length)}개 있어요</b>
        <p>{visiting&&!inRecords?'지도에서 다녀온 단지를 열고 ‘임장 다녀옴’을 체크하세요.':recording&&!inRecords?'내 기록에는 없어요. 단지 옆 별표를 누르면 저장돼요.':[gu,filter!=='all'&&scope.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')+' 조건을 풀면 볼 수 있어요.'}</p>
        <button style={{minHeight:44}} onClick={showRecordsOrMap}>{widerAction}</button>
+      </>:visitDate?<>
+       <b>이날은 저장한 임장 기록이 없어요</b>
+       <p>다른 날짜나 단지명으로 찾아보세요.</p>
+       <button style={{minHeight:44}} onClick={()=>{clearSearch();search.current?.focus()}}>다시 검색하기</button>
       </>:visiting&&!stats.visit?<>
        <b>{q.trim()?'일치하는 단지가 없어요':'아직 임장 기록이 없어요'}</b>
        <p>{q.trim()?'단지명이나 주소를 다시 확인해 보세요.':'다녀온 단지를 검색한 뒤 ‘임장 다녀옴’을 체크하세요.'}</p>
