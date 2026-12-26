@@ -144,7 +144,7 @@ function PlaceCopy({item,showName}){
   {status&&status!=='복사 완료'&&<small role="status" style={{paddingBottom:8,color:'#2359ce'}}>{status}</small>}
  </div>
 }
-function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
+function Detail({item,log,back,change,toggle,remove,sync,stations,close,focusVisit}){
  const r=log[item.id]||base,n=count(r)
  const near=useMemo(()=>nearestStations(item,stations),[item,stations])
  const lessons=studySteps(item,near)
@@ -157,6 +157,13 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   const card=guide.current
   if(card)card.scrollIntoView({block:card.offsetHeight>card.parentElement.clientHeight?'start':'nearest'})
  },[opened])
+ const visitBox=useRef(null)
+ useLayoutEffect(()=>{
+  if(focusVisit){
+   visitBox.current.focus({preventScroll:true})
+   visitBox.current.scrollIntoView({block:'center'})
+  }
+ },[focusVisit])
  const note=useRef(null)
  const progress=useRef(null)
  function finishFromNote(){
@@ -205,7 +212,7 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
     </div>
   })}
   <section className="visit">
-   <button className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>{show(null);change(item,{visit:r.visit?'':today()})}}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>{r.visit?'다른 날에 갔다면 아래 날짜를 바꾸세요.':'직접 방문한 뒤 체크하면 오늘 날짜가 들어가요.'}</small></div><span>+20 XP</span></button>
+   <button ref={visitBox} className="mission" role="checkbox" aria-checked={!!r.visit} onClick={()=>{show(null);change(item,{visit:r.visit?'':today()})}}><i><Check size={16} strokeWidth={3}/></i><div><b>임장 다녀옴</b><small>{r.visit?'다른 날에 갔다면 아래 날짜를 바꾸세요.':'직접 방문한 뒤 체크하면 오늘 날짜가 들어가요.'}</small></div><span>+20 XP</span></button>
    {r.visit&&<label>방문일<input aria-label="방문일" type="date" style={{minHeight:44,fontSize:16}} value={r.visit} max={today()} onChange={e=>{if(e.target.value&&e.target.value<=today())change(item,{visit:e.target.value})}}/></label>}
   </section>
   <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
@@ -449,6 +456,8 @@ export default function Explorer(){
  const hasRecords=recording&&!rows.length&&Object.values(log).some(active)
  // 필터로 가려진 기록과 구분해, 지도에서만 찾은 한 단지를 바로 저장할 수 있게 합니다.
  const mapMatch=recording&&!gu&&filter==='all'&&wider.length===1?wider[0]:null
+ const visiting=recording&&filter==='visit'
+ const visitMatch=visiting&&wider.length===1&&(!gu||wider[0].gu===gu)?wider[0]:null
  const widerAction=inRecords?'내 기록에서 보기':recording?'탐험 지도에서 보기':'서울 전체에서 보기'
  const recordAction=hasRecords?'내 기록 전체 보기':'단지 찾기'
  function showRecordsOrMap(){
@@ -490,7 +499,7 @@ export default function Explorer(){
   {!adding&&chips}
   {adding&&<section className="addTip"><MapPinPlus size={25}/><div><b>단지 위치를 지도에서 눌러주세요.</b><small>지도를 확대하면 더 정확하게 찍을 수 있어요.</small></div><button aria-label="단지 추가 취소" onClick={()=>add(false)}><X size={21}/></button></section>}
   <aside className="side">
-   {selected?<Detail key={selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
+   {selected?<Detail key={selected.id} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
    <>
    <Rank stats={stats} onStatus={filterFromCard} onOpen={()=>modal('badges')}/>
    <section className="listing">
@@ -514,10 +523,18 @@ export default function Explorer(){
       <Row item={mapMatch} log={log} terms={terms} toggle={toggle} open={a=>{showRecordsOrMap();select(a)}}/>
       <button className="goNote" onClick={showRecordsOrMap}><MapIcon size={16}/>{widerAction}</button>
      </section>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
-      {wider.length?<>
+      {visitMatch?<>
+       <b style={{overflowWrap:'anywhere'}}>{visitMatch.name}</b>
+       <p>{visitMatch.gu} {visitMatch.dong}<br/>직접 다녀왔다면 ‘임장 다녀옴’을 체크하세요.</p>
+       <button style={{minHeight:44}} onClick={()=>select(visitMatch)}>임장 기록 열기</button>
+      </>:wider.length?<>
        <b>{inRecords?'내 기록에':recording?'탐험 지도에':'서울 전체에'} 일치하는 단지가 {kr(wider.length)}개 있어요</b>
-       <p>{recording&&!inRecords?'내 기록에는 없어요. 단지 옆 별표를 누르면 저장돼요.':[gu,filter!=='all'&&scope.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')+' 조건을 풀면 볼 수 있어요.'}</p>
+       <p>{visiting&&!inRecords?'지도에서 다녀온 단지를 열고 ‘임장 다녀옴’을 체크하세요.':recording&&!inRecords?'내 기록에는 없어요. 단지 옆 별표를 누르면 저장돼요.':[gu,filter!=='all'&&scope.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')+' 조건을 풀면 볼 수 있어요.'}</p>
        <button style={{minHeight:44}} onClick={showRecordsOrMap}>{widerAction}</button>
+      </>:visiting&&!stats.visit?<>
+       <b>{q.trim()?'일치하는 단지가 없어요':'아직 임장 기록이 없어요'}</b>
+       <p>{q.trim()?'단지명이나 주소를 다시 확인해 보세요.':'다녀온 단지를 검색한 뒤 ‘임장 다녀옴’을 체크하세요.'}</p>
+       <button style={{minHeight:44}} onClick={()=>search.current?.focus()}>{q.trim()?'다시 검색하기':'다녀온 단지 찾기'}</button>
       </>:recording?<>
        <b>{hasRecords?'조건에 맞는 기록이 없어요':'아직 저장한 기록이 없어요'}</b>
        <p>{hasRecords?(gu||filter!=='all'?'지역이나 진행 상태를 바꿔 보세요.':'단지명이나 메모에서 ‘공원’처럼 짧은 단어로 찾아보세요.'):'단지를 찾아 별표를 누르면 여기에 모여요.'}</p>
