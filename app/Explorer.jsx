@@ -96,14 +96,18 @@ function Nearby({near}){
 // 현재 단지에서 실제로 확인할 수 있는 정보로 다음 질문을 만듭니다.
 function studySteps(item,near){
  const facts=[item.year&&item.year+'년 준공',item.units&&kr(item.units)+'세대'].filter(Boolean)
+ const missing=[!item.year&&'준공 연도',!item.units&&'세대수'].filter(Boolean).join('와 ')
+ const ask=[!item.year&&'몇 년에 준공됐나요?',!item.units&&'모두 몇 세대인가요?'].filter(Boolean).join(' ')
  const station=near[0]?.[0]
  const ratio=item.units&&item.parking/item.units
  const parking=ratio>.05&&ratio<10?'세대당 주차 '+ratio.toFixed(2)+'대':'주차 공간은 별도 확인'
  return [
   {
-   question:facts.length===2?'위에서 준공 연도와 세대수를 찾아보세요.':facts.length?'위에 나온 '+(item.year?'준공 연도':'세대수')+'를 확인하고, 빠진 정보는 따로 찾아보세요.':'단지명과 주소로 준공 연도와 세대수를 찾아보세요.',
-   tip:'준공 연도는 건물을 다 지은 해예요. 세대수는 단지에 있는 집의 수예요. 관리사무소에 밤에도 주차 공간이 남는지 물어보세요.',
-   example:[...facts,parking].join(' · ')+(facts.length?'':' · 준공 연도와 세대수 확인 필요')
+   question:missing
+    ? (facts.length?'위에서 '+(item.year?'준공 연도':'세대수')+'를 확인해요. ':'단지명과 위치를 확인해요. ')+missing+'는 나중에 찾아도 돼요.'
+    : '위에서 준공 연도와 세대수를 찾아보세요.',
+   tip:'준공 연도는 건물을 다 지은 해예요. 세대수는 단지에 있는 집의 수예요. '+(missing?'관리사무소에 “'+ask+'”라고 물어보세요.':'관리사무소에 밤에도 주차 공간이 남는지 물어보세요.'),
+   example:[...facts,missing?missing+' 확인 필요':parking].join(' · ')
   },
   {
    question:'단지 입구에서 '+(station||'가까운 정류장')+'까지 걸어서 몇 분 걸릴까요?',
