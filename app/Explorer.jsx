@@ -323,7 +323,15 @@ export default function Explorer(){
   const text=gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
   const terms=text.split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
-  const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)||matchesPlace(a,joined)
+  // '올림픽로 99'와 '올림픽로99'는 같은 주소입니다. 정확히 맞는 주소가 없으면 부분 검색을 유지합니다.
+  const address=text.replace(/\s+/g,'')
+  const exact=/(?:로|길)\d+(?:-\d+)?$/.test(address)?all.filter(a=>{
+   const road=(a.address||'').replace(/^서울특별시 /,'').replace(/\s+/g,'')
+   return road===address||road===a.gu+address||a.gu+road===address
+  }):[]
+  const matches=exact.length
+   ? a=>exact.includes(a)||page==='log'&&norm(log[a.id]?.note).includes(joined)
+   : a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)||matchesPlace(a,joined)
   const rows=all.filter(a=>{
    const r=log[a.id]
    if(gu&&a.gu!==gu||page==='log'&&!active(r))return false
