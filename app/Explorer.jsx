@@ -53,6 +53,21 @@ function NotePreview({note,terms}){
  }
  return <p>{note}</p>
 }
+// 붙여 쓴 지역명은 처음부터 일치할 때만 봅니다. '목동성원'과 '면목동성원'을 구분합니다.
+function matchesPlace(item,query){
+ if(query.length<3)return false
+ const gu=item.gu||'',dong=item.dong||''
+ const district=gu.length>2?gu.slice(0,-1):gu
+ const town=dong.replace(/동$/,'')
+ if(!query.startsWith(district)&&!query.startsWith(town))return false
+ const name=norm(item.name)
+ if((district+name).startsWith(query))return true
+ // '잠실동 + 잠실엘스'에서 겹치는 '잠실'을 한 번만 입력해도 찾습니다.
+ if(town.length<2||!name.startsWith(town))return false
+ const rest=name.slice(name.startsWith(dong)?dong.length:town.length)
+ return [dong+rest,town+rest].some(place=>
+  place.startsWith(query)||(gu+place).startsWith(query)||(district+place).startsWith(query))
+}
 function Row({item,log,open,toggle,records,terms,sameName}){
  const r=log[item.id]
  const address=(item.address||'').replace(/^서울특별시 /,'')
@@ -308,7 +323,7 @@ export default function Explorer(){
   const text=gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
   const terms=text.split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
-  const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)
+  const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)||matchesPlace(a,joined)
   const rows=all.filter(a=>{
    const r=log[a.id]
    if(gu&&a.gu!==gu||page==='log'&&!active(r))return false
