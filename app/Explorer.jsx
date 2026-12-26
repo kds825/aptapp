@@ -32,6 +32,27 @@ function Rank({stats,onStatus,onOpen}){
   </div>
  </section>
 }
+function NotePreview({note,terms}){
+ if(!terms.length)return <p>{note}</p>
+ const text=norm(note)
+ const term=terms.find(t=>text.includes(t))
+ if(!term)return <p>{note}</p>
+ // 띄어쓰기와 단지명 표기를 통일한 검색 위치를 원문에 맞춥니다.
+ const index=text.indexOf(term)
+ let offset=0,start=-1
+ for(const {0:part,index:pos} of note.matchAll(/아이파크|래미안|아파트|apt\.?|./gisu)){
+  offset+=norm(part).length
+  if(offset<=index)continue
+  if(start<0)start=pos
+  if(offset<index+term.length)continue
+  const end=pos+part.length
+  const before=Array.from(note.slice(note.lastIndexOf('\n',start-1)+1,start)).slice(-10).join('')
+  return <p style={{whiteSpace:'normal',overflowWrap:'anywhere',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>
+   {start>before.length?'…':''}{before}<mark style={{background:'#fff0b8',color:'inherit',fontWeight:700}}>{note.slice(start,end)}</mark>{note.slice(end)}
+  </p>
+ }
+ return <p>{note}</p>
+}
 function Row({item,log,open,toggle,records,terms,sameName}){
  const r=log[item.id]
  const address=(item.address||'').replace(/^서울특별시 /,'')
@@ -42,7 +63,7 @@ function Row({item,log,open,toggle,records,terms,sameName}){
    <div className="rowText"><strong>{item.name}</strong><div className="sub">{item.gu} {item.dong}{item.units?'  ·  '+kr(item.units)+'세대':item.year?'  ·  '+item.year+'년':''}</div>
    {showStreet&&<div className="sub" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{street}</div>}
    {(started(r)||r?.mask===7||item.id[0]==='U')&&<div className="tags">{r?.mask===7?<span className="done"><Check size={13}/>퀘스트 완료</span>:started(r)?<span className="doing">진행 중 {count(r)}/3</span>:<span>직접 추가</span>}{r?.visit&&<span>임장 {r.visit.slice(5).replace('-','.')}</span>}</div>}
-   {records&&r?.note&&<p>{r.note}</p>}</div></button>
+   {records&&r?.note&&<NotePreview note={r.note} terms={terms.filter(t=>!item.search.includes(t))}/>}</div></button>
    <StarBtn item={item} log={log} toggle={toggle} location={sameName?' '+(address||item.gu+' '+item.dong):''}/>
   </article>
 }
@@ -390,7 +411,7 @@ export default function Explorer(){
   if(!recording&&results.length===1)return
   if(gu)ctrl.current?.district(gu);else ctrl.current?.home()
  }
- const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label={recording?'단지명, 동네, 메모 검색':'아파트, 동네 검색'} placeholder={recording?'단지명, 동네, 메모 검색':'아파트명, 동네, 주소 검색'} value={q}
+ const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label={recording?'단지명, 동네, 메모 검색':'아파트, 동네 검색'} placeholder={recording?'단지명, 동네, 메모 속 단어':'아파트명, 동네, 주소 검색'} value={q}
  onFocus={()=>{expand(true);group(null)}} onChange={e=>{expand(true);if(!e.target.value){clearSearch();return}query(e.target.value);group(null)}}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.target.blur();if(results.length===1)select(results[0]);else if(results.length)ctrl.current.fit(results)}}}/>
  {q&&<button onClick={clearSearch} style={{width:44,height:44,marginRight:-12,flexShrink:0}} aria-label="검색어 지우기"><X size={17}/></button>}</div>
