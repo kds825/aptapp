@@ -415,6 +415,8 @@ export default function Explorer(){
  },[popup,menu,selected,sheet,adding])
  const recording=page==='log',badge=popup==='badges'
  const hasRecords=recording&&!rows.length&&Object.values(log).some(active)
+ // 필터로 가려진 기록과 구분해, 지도에서만 찾은 한 단지를 바로 저장할 수 있게 합니다.
+ const mapMatch=recording&&!gu&&filter==='all'&&wider.length===1?wider[0]:null
  const widerAction=inRecords?'내 기록에서 보기':recording?'탐험 지도에서 보기':'서울 전체에서 보기'
  const recordAction=hasRecords?'내 기록 전체 보기':'단지 찾기'
  function showRecordsOrMap(){
@@ -475,7 +477,11 @@ export default function Explorer(){
     </div>
     <div ref={list} className="entries" onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight+200>el.scrollHeight&&limit<rows.length)more(n=>n+35)}}>
      {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={item=>select(item,true)} toggle={toggle} records={recording} terms={terms} sameName={repeatedNames.has(a.name)}/>)}
-     {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
+     {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:mapMatch?<section style={{marginTop:6,padding:'0 12px',border:'1px solid #d6e4ff',borderRadius:15,background:'#f2f7ff'}}>
+      <p className="questHint" style={{marginBottom:0}}><b>지도에서 찾은 단지</b><br/>별표를 누르면 내 기록에 저장돼요.</p>
+      <Row item={mapMatch} log={log} terms={terms} toggle={toggle} open={a=>{showRecordsOrMap();select(a)}}/>
+      <button className="goNote" onClick={showRecordsOrMap}><MapIcon size={16}/>{widerAction}</button>
+     </section>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
       {wider.length?<>
        <b>{inRecords?'내 기록에':recording?'탐험 지도에':'서울 전체에'} 일치하는 단지가 {kr(wider.length)}개 있어요</b>
        <p>{recording&&!inRecords?'내 기록에는 없어요. 단지 옆 별표를 누르면 저장돼요.':[gu,filter!=='all'&&scope.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')+' 조건을 풀면 볼 수 있어요.'}</p>
