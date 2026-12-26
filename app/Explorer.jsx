@@ -14,9 +14,9 @@ const today=dateToday
 const external={target:'_blank',rel:'noreferrer noopener'}
 
 function Picture({item}){return <i aria-hidden="true" className={'building b'+item.style}/>}
-function StarBtn({item,log,toggle}){
+function StarBtn({item,log,toggle,location=''}){
  const on=!!log[item.id]?.star
- return <button title={on?'관심 해제':'관심 등록'} className={'starBtn'+(on?' on':'')} aria-label={item.name+(on?' 관심 해제':' 관심 등록')} aria-pressed={on} onClick={()=>toggle(item)}><Star size={21} strokeWidth={1.8} fill={on?'currentColor':'none'}/></button>
+ return <button title={on?'관심 해제':'관심 등록'} className={'starBtn'+(on?' on':'')} aria-label={item.name+location+(on?' 관심 해제':' 관심 등록')} aria-pressed={on} onClick={()=>toggle(item)}><Star size={21} strokeWidth={1.8} fill={on?'currentColor':'none'}/></button>
 }
 function Rank({stats,onStatus,onOpen}){
  return <section className="summary">
@@ -32,13 +32,18 @@ function Rank({stats,onStatus,onOpen}){
   </div>
  </section>
 }
-function Row({item,log,open,toggle,records}){
+function Row({item,log,open,toggle,records,terms,sameName}){
  const r=log[item.id]
+ const address=(item.address||'').replace(/^서울특별시 /,'')
+ const street=address.startsWith(item.gu+' ')?address.slice(item.gu.length+1):address
+ const byAddress=terms.some(t=>norm(item.address).includes(t)&&!norm(item.gu+item.dong+item.name).includes(t))
+ const showStreet=street&&street!==item.dong&&(sameName||byAddress)
  return <article className="row"><button className="rowBody" onClick={()=>open(item)}><Picture item={item}/>
    <div className="rowText"><strong>{item.name}</strong><div className="sub">{item.gu} {item.dong}{item.units?'  ·  '+kr(item.units)+'세대':item.year?'  ·  '+item.year+'년':''}</div>
+   {showStreet&&<div className="sub" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{street}</div>}
    {(started(r)||r?.mask===7||item.id[0]==='U')&&<div className="tags">{r?.mask===7?<span className="done"><Check size={13}/>퀘스트 완료</span>:started(r)?<span className="doing">진행 중 {count(r)}/3</span>:<span>직접 추가</span>}{r?.visit&&<span>임장 {r.visit.slice(5).replace('-','.')}</span>}</div>}
    {records&&r?.note&&<p>{r.note}</p>}</div></button>
-   <StarBtn item={item} log={log} toggle={toggle}/>
+   <StarBtn item={item} log={log} toggle={toggle} location={sameName?' '+(address||item.gu+' '+item.dong):''}/>
   </article>
 }
 function nearestStations(item,stations){
@@ -251,7 +256,7 @@ export default function Explorer(){
   const r=Object.values(log),xp=r.reduce((s,r)=>s+points(r),0)
   return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
  },[log])
- const {results,wider,inRecords}=useMemo(()=>{
+ const {results,wider,inRecords,terms}=useMemo(()=>{
   // 자치구 앞의 서울 표기만 생략해 ‘서울’로 시작하는 단지명은 그대로 찾습니다.
   const input=q.trim()
   const local=input.replace(/^서울(?:특별시|시)?\s*/,'')
@@ -273,9 +278,18 @@ export default function Explorer(){
   const filtered=gu||filter!=='all'
   const wider=terms.length&&!rows.length&&(page==='log'||filtered)?all.filter(matches):[]
   const saved=page==='log'&&filtered?wider.filter(a=>active(log[a.id])):[]
-  return {results:rows,wider:saved.length?saved:wider,inRecords:saved.length>0}
+  return {results:rows,terms,wider:saved.length?saved:wider,inRecords:saved.length>0}
  },[all,q,gu,page,filter,sort,log])
  const rows=batch||results
+ // 같은 이름의 단지가 다음 화면에 있어도 첫 결과부터 주소를 표시합니다.
+ const repeatedNames=useMemo(()=>{
+  const seen=new Set(),repeated=new Set()
+  for(const a of rows){
+   if(seen.has(a.name))repeated.add(a.name)
+   seen.add(a.name)
+  }
+  return repeated
+ },[rows])
  useEffect(()=>{more(35);if(list.current)list.current.scrollTop=0},[q,gu,filter,page,sort,batch])
  useEffect(()=>{
   if(!q.trim())return
@@ -415,7 +429,7 @@ export default function Explorer(){
       <button className="fold" onClick={()=>expand(false)} aria-label="지도 보기"><ChevronDown size={20}/></button>
     </div>
     <div ref={list} className="entries" onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight+200>el.scrollHeight&&limit<rows.length)more(n=>n+35)}}>
-     {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={item=>select(item,true)} toggle={toggle} records={recording}/>)}
+     {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={item=>select(item,true)} toggle={toggle} records={recording} terms={terms} sameName={repeatedNames.has(a.name)}/>)}
      {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
       {wider.length?<>
        <b>{inRecords?'내 기록에':recording?'탐험 지도에':'서울 전체에'} 일치하는 단지가 {kr(wider.length)}개 있어요</b>
