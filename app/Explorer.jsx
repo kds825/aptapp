@@ -32,6 +32,13 @@ function Rank({stats,onStatus,onOpen}){
   </div>
  </section>
 }
+function noteSearchTerms(item,terms){
+ // 메모로만 찾은 단어를 우선합니다. ‘공원로’에 있어도 ‘공원’ 메모를 보여 줍니다.
+ const keywords=terms.filter(t=>!item.search.includes(t))
+ if(keywords.length||terms.some(t=>/^\d+$/.test(t)))return keywords
+ const place=norm(item.gu+item.dong+item.name)
+ return terms.filter(t=>!place.includes(t))
+}
 function noteMatch(note,terms){
  if(!note||!terms?.length)return null
  const text=norm(note)
@@ -89,7 +96,7 @@ function Row({item,log,open,toggle,records,terms,sameName}){
    <div className="rowText"><strong>{item.name}</strong><div className="sub">{item.gu} {item.dong}{item.units?'  ·  '+kr(item.units)+'세대':item.year?'  ·  '+item.year+'년':''}</div>
    {showStreet&&<div className="sub" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{street}</div>}
    {(started(r)||r?.mask===7||item.id[0]==='U')&&<div className="tags" style={{flexWrap:'wrap'}}>{r?.mask===7?<span className="done"><Check size={13}/>퀘스트 완료</span>:started(r)?<span className="doing">진행 중 {count(r)}/3</span>:<span>직접 추가</span>}{r?.visit&&<span>임장 {(records?r.visit:r.visit.slice(5)).replace(/-/g,'.')}</span>}</div>}
-   {records&&r?.note&&<NotePreview note={r.note} terms={terms.filter(t=>!item.search.includes(t))}/>}</div></button>
+   {records&&r?.note&&<NotePreview note={r.note} terms={noteSearchTerms(item,terms)}/>}</div></button>
    <StarBtn item={item} log={log} toggle={toggle} location={sameName?' '+(address||item.gu+' '+item.dong):''}/>
   </article>
 }
@@ -538,7 +545,7 @@ export default function Explorer(){
   {!adding&&chips}
   {adding&&<section className="addTip"><MapPinPlus size={25}/><div><b>단지 위치를 지도에서 눌러주세요.</b><small>지도를 확대하면 더 정확하게 찍을 수 있어요.</small></div><button aria-label="단지 추가 취소" onClick={()=>add(false)}><X size={21}/></button></section>}
   <aside className="side">
-   {selected?<Detail key={selected.id} noteTerms={recording&&!visitMatch?terms.filter(t=>!selected.search.includes(t)):null} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
+   {selected?<Detail key={selected.id} noteTerms={recording&&!visitMatch?noteSearchTerms(selected,terms):null} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
    <>
    <Rank stats={stats} onStatus={filterFromCard} onOpen={()=>modal('badges')}/>
    <section className="listing">
