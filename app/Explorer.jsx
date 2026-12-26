@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useState,useMemo,useRef} from 'react'
+import {useEffect,useLayoutEffect,useState,useMemo,useRef} from 'react'
 import {Map as MapIcon,BookOpen,Trophy,Plus,Search,Star,Check,ChevronDown,X,MapPin,Flag,ChevronLeft,Building2,BookMarked,Footprints,TrainFront,CheckCircle2,Medal,NotebookPen,Trash2,HardDrive,Upload,Download,CircleHelp,List,MapPinPlus,TrendingUp,RotateCcw,Info} from 'lucide-react'
 import {assetUrl,downloadAsset,readAsset} from './assets.js'
 import {parseBackup} from './import-log.js'
@@ -279,8 +279,21 @@ export default function Explorer(){
  function filterFromCard(k){
   region('');query('');setFilter(k);ctrl.current?.home();expand(true)
  }
- function select(a){drop('');choose(a);expand(true);ctrl.current?.focus(a);search.current?.blur()}
- function back(){choose(null);expand(true);if(q.trim()&&rows.length)ctrl.current?.fit(rows);else if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}
+ // 목록에서 연 상세 화면을 ‘목록’ 또는 Esc로 닫을 때만 위치를 복원합니다.
+ const listReturn=useRef(null)
+ useLayoutEffect(()=>{
+  if(selected)return
+  const saved=listReturn.current
+  listReturn.current=null
+  if(saved?.restore&&list.current)list.current.scrollTop=saved.top
+ },[selected])
+ function select(a,fromList=false){
+  listReturn.current=fromList?{top:list.current.scrollTop}:null
+  drop('');choose(a);expand(true);ctrl.current?.focus(a);search.current?.blur()
+ }
+ function back(){
+  if(listReturn.current)listReturn.current.restore=true
+  choose(null);expand(true);if(q.trim()&&rows.length)ctrl.current?.fit(rows);else if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}
  function overlap(items){group(items);choose(null);expand(true);ctrl.current?.fit(items,1.8)}
  function backList(){group(null);if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}
  function begin(){tab('map');region('');query('');status('all');choose(null);group(null);drop('');modal('');add(true);expand(false)}
@@ -366,7 +379,7 @@ export default function Explorer(){
       <button className="fold" onClick={()=>expand(false)} aria-label="지도 보기"><ChevronDown size={20}/></button>
     </div>
     <div ref={list} className="entries" onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight+200>el.scrollHeight&&limit<rows.length)more(n=>n+35)}}>
-     {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={select} toggle={toggle} records={recording}/>)}
+     {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={item=>select(item,true)} toggle={toggle} records={recording}/>)}
      {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
       {recording?<>
        <b>{hasRecords?'조건에 맞는 기록이 없어요':'아직 저장한 기록이 없어요'}</b>
