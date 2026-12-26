@@ -90,6 +90,13 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   if(card)card.scrollIntoView({block:card.offsetHeight>card.parentElement.clientHeight?'start':'nearest'})
  },[opened])
  const note=useRef(null)
+ const progress=useRef(null)
+ function finishFromNote(){
+  change(item,{mask:r.mask|(1<<opened)})
+  show(null)
+  progress.current.focus({preventScroll:true})
+  progress.current.scrollIntoView({block:'start'})
+ }
  function writeNote(){
   // 기존 메모를 그대로 두고 맨 끝에서 이어 쓰도록 합니다.
   const field=note.current
@@ -97,14 +104,14 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   field.setSelectionRange(field.value.length,field.value.length)
   field.scrollIntoView({block:'center'})
  }
- return <div className="detail" key={item.id}>
+ return <div className="detail">
   <div className="detailNav"><button onClick={back}><ChevronLeft size={20}/>목록</button><div><StarBtn item={item} log={log} toggle={toggle}/><button title="지도 보기" aria-label="상세 닫고 지도 보기" onClick={close}><X size={21}/></button></div></div>
   <div className="detailScroll">
   <div className="detailMain"><Picture item={item}/><div><small>{item.gu} {item.dong}</small><h2>{item.name}</h2></div></div>
   {item.address&&<div className="address"><MapPin size={15}/>{item.address.replace(/^서울특별시 /,'')}</div>}
   <div className="facts">{[[item.year,'준공',item.year+'년'],[item.units,'규모',item.units&&kr(item.units)+'세대'],[item.buildings,'동수',item.buildings+'개 동'],[item.heating,'난방',item.heating],[item.parking&&item.units&&item.parking/item.units>.05&&item.parking/item.units<10,'세대당 주차',(item.parking/item.units).toFixed(2)+'대']].filter(a=>a[0]).map(([,t,c])=><span key={t}>{t} <b>{c}</b></span>)}</div>
   <Nearby near={near}/>
-  <div className={'questTop '+(n===3?'finished':'')}><h3>{n===3?<><Flag size={18} fill="currentColor"/> 퀘스트 완료!</>:'단지 퀘스트'}</h3><b>{n} / 3</b></div>
+  <div ref={progress} tabIndex={-1} className={'questTop '+(n===3?'finished':'')}><h3>{n===3?<><Flag size={18} fill="currentColor"/> 퀘스트 완료!</>:'단지 퀘스트'}</h3><b>{n} / 3</b></div>
   <div className={'track questTrack '+(n===3?'finished':'')}><i style={{width:(n/3*100)+'%'}}/></div>
   <p className="questHint">{n===3?'세 가지를 마쳤어요! 총 50 XP · 현장 방문은 선택이에요.':'제목을 눌러 예시를 보고, 공부를 마치면 왼쪽에 체크하세요.'}</p>
   {stages.map(([name,desc,xp],i)=>{
@@ -136,6 +143,8 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
   {visitPrompt&&<p className="questHint">단지까지 걸어 보니 어땠나요? 경사나 차 소리처럼 직접 느낀 점을 한 줄 남겨 보세요.</p>}
   {opened!==null&&<p id="noteHint" className="questHint"><b>{stages[opened][0]} 예시</b> · {lessons[opened].example}</p>}
   <textarea ref={note} aria-describedby={opened!==null?'noteHint':undefined} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={opened!==null?'직접 확인한 내용을 적어 보세요.':visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':exampleIndex<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[exampleIndex].example}/>
+  {opened!==null&&!(r.mask&(1<<opened))&&
+   <button className="goNote" onClick={finishFromNote}><Check size={17}/>{stages[opened][0]} 완료하기</button>}
   <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
   {active(r)&&<button className="remove" onClick={()=>remove(item)}><Trash2 size={15}/>{r.custom?'추가한 단지 삭제':'이 단지 기록 초기화'}</button>}
   <div className="spacer"/>
@@ -373,7 +382,7 @@ export default function Explorer(){
   {!adding&&chips}
   {adding&&<section className="addTip"><MapPinPlus size={25}/><div><b>단지 위치를 지도에서 눌러주세요.</b><small>지도를 확대하면 더 정확하게 찍을 수 있어요.</small></div><button aria-label="단지 추가 취소" onClick={()=>add(false)}><X size={21}/></button></section>}
   <aside className="side">
-   {selected?<Detail item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
+   {selected?<Detail key={selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
    <>
    <Rank stats={stats} onStatus={filterFromCard} onOpen={()=>modal('badges')}/>
    <section className="listing">
