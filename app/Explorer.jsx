@@ -92,7 +92,7 @@ function studySteps(item,near){
   },
   {
    question:'단지 입구에서 '+(station||'가까운 정류장')+'까지 걸어서 몇 분 걸릴까요?',
-   tip:(station?'위 거리는 지도에 표시된 두 점 사이의 직선거리예요. ':'')+'평소 쓰는 지도 앱에서 도보 길찾기를 켜고, 출입구부터 걸리는 시간과 횡단보도 수를 확인하세요.',
+   tip:(station?'역까지의 거리는 직선거리예요. ':'')+'지도 앱에 아래 '+(item.address?'주소를':'단지명을')+' 붙여 넣고 ‘도보’를 선택하세요. 단지 입구부터 걸리는 시간과 횡단보도 수를 확인해 보세요.',
    example:(station||'정류장')+'까지 도보 ___분 · 횡단보도 ___개 · 가는 길에 보이는 곳 ___'
   },
   {
@@ -101,6 +101,29 @@ function studySteps(item,near){
    example:'전용 ___㎡ · ___월 ___층 실거래가 ___억 원 · 현재 ___층 호가 ___억 원'
   }
  ]
+}
+function WalkStart({item}){
+ const [status,setStatus]=useState('')
+ useEffect(()=>{
+  if(status!=='복사 완료')return
+  const timer=setTimeout(()=>setStatus(''),2500)
+  return ()=>clearTimeout(timer)
+ },[status])
+ const label=item.address?'주소':'단지명'
+ const place=item.address||item.name
+ async function copy(){
+  try{
+   await navigator.clipboard.writeText(place)
+   setStatus('복사 완료')
+  }catch{
+   setStatus('직접 복사하려면 '+(item.address?'주소를':'단지명을')+' 길게 누르거나 드래그하세요.')
+  }
+ }
+ return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{place}</span>
+  <button className="goNote" style={{width:'auto',minWidth:76}} onClick={copy} aria-live="polite">{status==='복사 완료'?status:label+' 복사'}</button>
+  {status&&status!=='복사 완료'&&<small role="status" style={{paddingBottom:8,color:'#2359ce'}}>{status}</small>}
+ </div>
 }
 function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
  const r=log[item.id]||base,n=count(r)
@@ -155,6 +178,7 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
      </div>
      {expanded&&<div id="studyExample">
        <p>{lesson.tip}</p>
+       {i===1&&<WalkStart item={item}/>}
        {i===2&&<a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do">국토교통부 실거래가 조회 ↗</a>}
        <div className="noteExample"><b>한 줄 메모 예시</b><p>{lesson.example}</p></div>
        <button className="goNote" onClick={writeNote}><NotebookPen size={16}/>탐험 노트에 쓰기</button>
