@@ -8,8 +8,12 @@ const minZoom=.0105,maxZoom=1.85
 function bound(x,min,max){return Math.min(max,Math.max(min,x))}
 const position=({x,y,s,ax,ay},a,b)=>[ax+(a-x)*s,ay+(b-y)*s]
 function home({w,h,ax,ay,small}){
- const s=small?Math.max(.0158,Math.min((h-171)/29200,w/21000)):Math.min((w-ax)*2/35300,(h-95)/28400,.035)
- return {x:small?740:350,y:small?-1250:-1080,s:Math.max(s,small?.0158:.015)}
+ if(small){
+  // 첫 화면의 검색창과 하단 목록, 오른쪽 지도 버튼을 피해 서울을 맞춥니다.
+  const s=bound(Math.min((w-65)/28000,(h-255)/22600),Math.max(minZoom,h/59500),.023)
+  return {x:660+27/s,y:-1500+10/s,s}
+ }
+ return {x:350,y:-1080,s:Math.max(.015,Math.min((w-ax)*2/35300,(h-95)/28400,.035))}
 }
 function arrange(data,v){
  const {s,small,w,h}=v
@@ -24,15 +28,23 @@ function arrange(data,v){
    groups.push({l,t,original:[l,t],key:name,gu:name,data:byGu[name]})
   }
   // 구별 원과 지명이 겹치지 않도록 좁은 화면에서 글자 폭만큼 이동합니다.
-  for(let run=0;run<24;run++)for(const a of groups){
+  const start=home(v)
+  // 경계도 지도와 함께 움직여 드래그하거나 확대할 때 핀이 화면에 붙지 않게 합니다.
+  const dxMap=(start.x-v.x)*s,dyMap=(start.y-v.y)*s
+  const pad=Math.max(0,s-start.s)*16000
+  for(let run=0;run<(small?48:24);run++)for(const a of groups){
    for(const b of groups){
     if(a===b)continue
     const dx=a.l-b.l,dy=a.t-b.t
-    const gw=small?48:57,gh=small?57:68
+    const gw=small?45:57,gh=small?56:68
     if(Math.abs(dx)<gw&&Math.abs(dy)<gh){
-     if(gw-Math.abs(dx)<gh-Math.abs(dy)){const d=(gw-Math.abs(dx))*.42*Math.sign(dx||1);a.l+=d;b.l-=d}
+     if((gw-Math.abs(dx))*(small?1.35:1)<gh-Math.abs(dy)){const d=(gw-Math.abs(dx))*.42*Math.sign(dx||1);a.l+=d;b.l-=d}
      else{const d=(gh-Math.abs(dy))*.42*Math.sign(dy||1);a.t+=d;b.t-=d}
     }
+   }
+   if(small){
+    a.l=bound(a.l,dxMap+24-pad,dxMap+w-78+pad)
+    a.t=bound(a.t,dyMap+130-pad,dyMap+Math.max(344,h-(h<=492?103:153))+pad)
    }
   }
  }else{
