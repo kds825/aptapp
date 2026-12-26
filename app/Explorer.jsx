@@ -370,10 +370,16 @@ export default function Explorer(){
  const nav=<nav aria-label="주요 메뉴">
   {[[MapIcon,'탐험 지도','map'],[BookMarked,'내 기록','log'],[Trophy,'업적','badges']].map(([Icon,n,k])=><button key={k} className={(badge?'badges':page)===k?'current':''} onClick={()=>k==='badges'?modal(k):reset(k)}><Icon size={20}/>{n}</button>)}
  </nav>
+ function clearSearch(){
+  query('');group(null)
+  // 한 단지를 보고 있다면 확대 위치를 유지해 주변 단지도 함께 보여 줍니다.
+  if(!recording&&results.length===1)return
+  if(gu)ctrl.current?.district(gu);else ctrl.current?.home()
+ }
  const searchField=<div className="search"><Search size={21}/><input ref={search} type="search" aria-label={recording?'단지명, 동네, 메모 검색':'아파트, 동네 검색'} placeholder={recording?'단지명, 동네, 메모 검색':'아파트명, 동네, 주소 검색'} value={q}
- onFocus={()=>{expand(true);group(null)}} onChange={e=>{query(e.target.value);group(null);expand(true);if(!e.target.value)gu?ctrl.current?.district(gu):ctrl.current?.home()}}
+ onFocus={()=>{expand(true);group(null)}} onChange={e=>{expand(true);if(!e.target.value){clearSearch();return}query(e.target.value);group(null)}}
  onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.target.blur();if(results.length===1)select(results[0]);else if(results.length)ctrl.current.fit(results)}}}/>
- {q&&<button onClick={()=>{query('');if(gu)ctrl.current?.district(gu);else ctrl.current?.home()}} aria-label="검색어 지우기"><X size={17}/></button>}</div>
+ {q&&<button onClick={clearSearch} style={{width:44,height:44,marginRight:-12,flexShrink:0}} aria-label="검색어 지우기"><X size={17}/></button>}</div>
  const chips=<div className="filters">
   <div className="guPick" ref={guRef}>
    <button className={'pill region '+(gu?'accent':'')} aria-expanded={menu==='gu'} onClick={()=>drop(menu==='gu'?'':'gu')}><MapPin size={17}/>{gu||'서울 전체'}<ChevronDown size={16}/></button>
