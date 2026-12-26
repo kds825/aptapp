@@ -32,11 +32,11 @@ function Rank({stats,onStatus,onOpen}){
   </div>
  </section>
 }
-function NotePreview({note,terms}){
- if(!terms.length)return <p>{note}</p>
+function noteMatch(note,terms){
+ if(!note||!terms?.length)return null
  const text=norm(note)
  const term=terms.find(t=>text.includes(t))
- if(!term)return <p>{note}</p>
+ if(!term)return null
  // 띄어쓰기와 단지명 표기를 통일한 검색 위치를 원문에 맞춥니다.
  const index=text.indexOf(term)
  let offset=0,start=-1
@@ -45,13 +45,18 @@ function NotePreview({note,terms}){
   if(offset<=index)continue
   if(start<0)start=pos
   if(offset<index+term.length)continue
-  const end=pos+part.length
-  const before=Array.from(note.slice(note.lastIndexOf('\n',start-1)+1,start)).slice(-10).join('')
-  return <p style={{whiteSpace:'normal',overflowWrap:'anywhere',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>
-   {start>before.length?'…':''}{before}<mark style={{background:'#fff0b8',color:'inherit',fontWeight:700}}>{note.slice(start,end)}</mark>{note.slice(end)}
-  </p>
+  return {start,end:pos+part.length}
  }
- return <p>{note}</p>
+ return null
+}
+function NotePreview({note,terms}){
+ const match=noteMatch(note,terms)
+ if(!match)return <p>{note}</p>
+ const {start,end}=match
+ const before=Array.from(note.slice(note.lastIndexOf('\n',start-1)+1,start)).slice(-10).join('')
+ return <p style={{whiteSpace:'normal',overflowWrap:'anywhere',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>
+  {start>before.length?'…':''}{before}<mark style={{background:'#fff0b8',color:'inherit',fontWeight:700}}>{note.slice(start,end)}</mark>{note.slice(end)}
+ </p>
 }
 // 붙여 쓴 지역명은 처음부터 일치할 때만 봅니다. '목동성원'과 '면목동성원'을 구분합니다.
 function matchesPlace(item,query){
@@ -152,7 +157,7 @@ function PlaceCopy({item,showName}){
   {status&&status!=='복사 완료'&&<small role="status" style={{paddingBottom:8,color:'#2359ce'}}>{status}</small>}
  </div>
 }
-function Detail({item,log,back,change,toggle,remove,sync,stations,close,focusVisit}){
+function Detail({item,log,back,change,toggle,remove,sync,stations,close,focusVisit,noteTerms}){
  const r=log[item.id]||base,n=count(r)
  const near=useMemo(()=>nearestStations(item,stations),[item,stations])
  const lessons=studySteps(item,near)
@@ -173,6 +178,23 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close,focusVis
   }
  },[focusVisit])
  const note=useRef(null)
+ // 검색 결과를 처음 열 때만 이동합니다. 키보드를 띄우거나 원문을 선택하지 않습니다.
+ useLayoutEffect(()=>{
+  const field=note.current
+  const match=noteMatch(field.value,noteTerms)
+  if(!match)return
+  if(field.scrollHeight>field.clientHeight){
+   // 같은 폭으로 줄바꿈을 재서 긴 메모 안에서도 검색한 줄이 보이게 합니다.
+   const measure=field.cloneNode()
+   measure.style.cssText='position:fixed;visibility:hidden;height:0;min-height:0;width:'+field.offsetWidth+'px'
+   measure.value=field.value.slice(0,match.start+1)
+   field.after(measure)
+   const height=measure.scrollHeight
+   measure.remove()
+   field.scrollTop=height-field.clientHeight*.75
+  }
+  field.scrollIntoView({block:'center'})
+ },[])
  const progress=useRef(null)
  function finishFromNote(){
   change(item,{mask:r.mask|(1<<opened)})
@@ -507,7 +529,7 @@ export default function Explorer(){
   {!adding&&chips}
   {adding&&<section className="addTip"><MapPinPlus size={25}/><div><b>단지 위치를 지도에서 눌러주세요.</b><small>지도를 확대하면 더 정확하게 찍을 수 있어요.</small></div><button aria-label="단지 추가 취소" onClick={()=>add(false)}><X size={21}/></button></section>}
   <aside className="side">
-   {selected?<Detail key={selected.id} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
+   {selected?<Detail key={selected.id} noteTerms={recording&&!visitMatch?terms.filter(t=>!selected.search.includes(t)):null} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
    <>
    <Rank stats={stats} onStatus={filterFromCard} onOpen={()=>modal('badges')}/>
    <section className="listing">
