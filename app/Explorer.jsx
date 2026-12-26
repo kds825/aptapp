@@ -372,10 +372,11 @@ export default function Explorer(){
  },[log])
  const visitDate=page==='log'&&visitQuery(q.trim())
  const {results,wider,inRecords,terms}=useMemo(()=>{
-  // 자치구 앞의 서울 표기만 생략해 ‘서울’로 시작하는 단지명은 그대로 찾습니다.
+  // ‘서울시 올림픽로 99’처럼 구를 생략해도 찾되, ‘서울숲’ 같은 단지명은 보존합니다.
   const input=q.trim()
-  const local=input.replace(/^서울(?:특별시|시)?\s*/,'')
-  const text=gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
+  const prefix=input.match(/^서울(?:특별시|시)?[\s,，]*/)?.[0]||''
+  const local=input.slice(prefix.length)
+  const text=/[\s,，]$/.test(prefix)||gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
   const terms=text.split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
   // '올림픽로 99'와 '올림픽로99'는 같은 주소입니다. 정확히 맞는 주소가 없으면 부분 검색을 유지합니다.
