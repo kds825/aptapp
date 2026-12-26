@@ -241,20 +241,22 @@ export default function Explorer(){
   const r=Object.values(log),xp=r.reduce((s,r)=>s+points(r),0)
   return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
  },[log])
- const results=useMemo(()=>{
+ const {results,wider}=useMemo(()=>{
   const terms=q.trim().split(/\s+/).map(norm).filter(Boolean)
+  const joined=terms.join('')
+  const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&norm(log[a.id]?.note).includes(t))||a.search.includes(joined)
   const rows=all.filter(a=>{
    const r=log[a.id]
    if(gu&&a.gu!==gu||page==='log'&&!active(r))return false
    if(filter==='star'&&!r?.star||filter==='doing'&&!started(r)||filter==='done'&&r?.mask!==7||filter==='visit'&&!r?.visit)return false
-   if(terms.length&&!terms.every(term=>a.search.includes(term)||page==='log'&&norm(r?.note).includes(term))&&!a.search.includes(terms.join('')))return false
-   return true
+   return matches(a)
   })
   if(sort===1)rows.sort((a,b)=>a.name.localeCompare(b.name,'ko'))
   else if(sort===2)rows.sort((a,b)=>(b.year||0)-(a.year||0))
   else if(sort===3)rows.sort((a,b)=>(log[b.id]?.at||0)-(log[a.id]?.at||0))
   else rows.sort((a,b)=>(b.units||0)-(a.units||0))
-  return rows
+  const wider=page==='map'&&terms.length&&!rows.length&&(gu||filter!=='all')?all.filter(matches):[]
+  return {results:rows,wider}
  },[all,q,gu,page,filter,sort,log])
  const rows=batch||results
  useEffect(()=>{more(35);if(list.current)list.current.scrollTop=0},[q,gu,filter,page,sort,batch])
@@ -335,7 +337,13 @@ export default function Explorer(){
  const recording=page==='log',badge=popup==='badges'
  const hasRecords=recording&&!rows.length&&Object.values(log).some(active)
  const recordAction=hasRecords?'내 기록 전체 보기':'단지 찾기'
- function showRecordsOrMap(){reset(hasRecords?'log':'map')}
+ function showRecordsOrMap(){
+  if(wider.length){
+   region('');status('all');group(null);expand(true);ctrl.current?.fit(wider)
+   return
+  }
+  reset(hasRecords?'log':'map')
+ }
  const scope=recording?[...states,['visit','임장',Footprints]]:states
  const nav=<nav aria-label="주요 메뉴">
   {[[MapIcon,'탐험 지도','map'],[BookMarked,'내 기록','log'],[Trophy,'업적','badges']].map(([Icon,n,k])=><button key={k} className={(badge?'badges':page)===k?'current':''} onClick={()=>k==='badges'?modal(k):reset(k)}><Icon size={20}/>{n}</button>)}
@@ -381,7 +389,11 @@ export default function Explorer(){
     <div ref={list} className="entries" onScroll={e=>{const el=e.currentTarget;if(el.scrollTop+el.clientHeight+200>el.scrollHeight&&limit<rows.length)more(n=>n+35)}}>
      {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={item=>select(item,true)} toggle={toggle} records={recording}/>)}
      {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
-      {recording?<>
+      {wider.length?<>
+       <b>서울 전체에 일치하는 단지가 {kr(wider.length)}개 있어요</b>
+       <p>{[gu,filter!=='all'&&states.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')} 조건을 풀면 볼 수 있어요.</p>
+       <button style={{minHeight:44}} onClick={showRecordsOrMap}>서울 전체에서 보기</button>
+      </>:recording?<>
        <b>{hasRecords?'조건에 맞는 기록이 없어요':'아직 저장한 기록이 없어요'}</b>
        <p>{hasRecords?(gu||filter!=='all'?'지역이나 진행 상태를 바꿔 보세요.':'단지명이나 메모에서 ‘공원’처럼 짧은 단어로 찾아보세요.'):'단지를 찾아 별표를 누르면 여기에 모여요.'}</p>
        <button style={{minHeight:44}} onClick={showRecordsOrMap}>{recordAction}</button>
@@ -394,7 +406,7 @@ export default function Explorer(){
    </section>
    </>}
   </aside>
-  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={showRecordsOrMap}>{recording?recordAction:'표시할 단지가 없어요 · 전체 보기'} <RotateCcw size={15}/></button>}
+  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={showRecordsOrMap}>{wider.length?'서울 전체에서 '+kr(wider.length)+'개 보기':recording?recordAction:'표시할 단지가 없어요 · 전체 보기'} <RotateCcw size={15}/></button>}
  </div>
  {sync.startsWith('저장 실패')&&<button className="storeWarn" onClick={()=>modal('help')}>{sync}</button>}
  {toast&&!award&&<div className="toast" role="status">{toast}</div>}
