@@ -250,14 +250,14 @@ export default function Explorer(){
   const r=Object.values(log),xp=r.reduce((s,r)=>s+points(r),0)
   return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
  },[log])
- const {results,wider}=useMemo(()=>{
+ const {results,wider,inRecords}=useMemo(()=>{
   // 자치구 앞의 서울 표기만 생략해 ‘서울’로 시작하는 단지명은 그대로 찾습니다.
   const input=q.trim()
   const local=input.replace(/^서울(?:특별시|시)?\s*/,'')
   const text=gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
   const terms=text.split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
-  const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&norm(log[a.id]?.note).includes(t))||a.search.includes(joined)
+  const matches=a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)
   const rows=all.filter(a=>{
    const r=log[a.id]
    if(gu&&a.gu!==gu||page==='log'&&!active(r))return false
@@ -268,8 +268,11 @@ export default function Explorer(){
   else if(sort===2)rows.sort((a,b)=>(b.year||0)-(a.year||0))
   else if(sort===3)rows.sort((a,b)=>(log[b.id]?.at||0)-(log[a.id]?.at||0))
   else rows.sort((a,b)=>(b.units||0)-(a.units||0))
-  const wider=page==='map'&&terms.length&&!rows.length&&(gu||filter!=='all')?all.filter(matches):[]
-  return {results:rows,wider}
+  // 조건에 가려진 내 기록부터 찾고, 없으면 같은 검색어로 지도에서 찾습니다.
+  const filtered=gu||filter!=='all'
+  const wider=terms.length&&!rows.length&&(page==='log'||filtered)?all.filter(matches):[]
+  const saved=page==='log'&&filtered?wider.filter(a=>active(log[a.id])):[]
+  return {results:rows,wider:saved.length?saved:wider,inRecords:saved.length>0}
  },[all,q,gu,page,filter,sort,log])
  const rows=batch||results
  useEffect(()=>{more(35);if(list.current)list.current.scrollTop=0},[q,gu,filter,page,sort,batch])
@@ -349,9 +352,11 @@ export default function Explorer(){
  },[popup,menu,selected,sheet,adding])
  const recording=page==='log',badge=popup==='badges'
  const hasRecords=recording&&!rows.length&&Object.values(log).some(active)
+ const widerAction=inRecords?'내 기록에서 보기':recording?'탐험 지도에서 보기':'서울 전체에서 보기'
  const recordAction=hasRecords?'내 기록 전체 보기':'단지 찾기'
  function showRecordsOrMap(){
   if(wider.length){
+   if(recording&&!inRecords){tab('map');order(0)}
    region('');status('all');group(null);expand(true);ctrl.current?.fit(wider)
    return
   }
@@ -403,9 +408,9 @@ export default function Explorer(){
      {rows.slice(0,limit).map(a=><Row item={a} key={a.id} log={log} open={item=>select(item,true)} toggle={toggle} records={recording}/>)}
      {!data.length?<div className="empty">{failed?<button onClick={()=>window.location.reload()}>단지 목록 다시 불러오기</button>:'서울 아파트를 불러오고 있어요…'}</div>:!rows.length&&<div className="empty"><div><Building2 size={28}/></div>
       {wider.length?<>
-       <b>서울 전체에 일치하는 단지가 {kr(wider.length)}개 있어요</b>
-       <p>{[gu,filter!=='all'&&states.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')} 조건을 풀면 볼 수 있어요.</p>
-       <button style={{minHeight:44}} onClick={showRecordsOrMap}>서울 전체에서 보기</button>
+       <b>{inRecords?'내 기록에':recording?'탐험 지도에':'서울 전체에'} 일치하는 단지가 {kr(wider.length)}개 있어요</b>
+       <p>{recording&&!inRecords?'내 기록에는 없어요. 단지 옆 별표를 누르면 저장돼요.':[gu,filter!=='all'&&scope.find(t=>t[0]===filter)?.[1]].filter(Boolean).join(' · ')+' 조건을 풀면 볼 수 있어요.'}</p>
+       <button style={{minHeight:44}} onClick={showRecordsOrMap}>{widerAction}</button>
       </>:recording?<>
        <b>{hasRecords?'조건에 맞는 기록이 없어요':'아직 저장한 기록이 없어요'}</b>
        <p>{hasRecords?(gu||filter!=='all'?'지역이나 진행 상태를 바꿔 보세요.':'단지명이나 메모에서 ‘공원’처럼 짧은 단어로 찾아보세요.'):'단지를 찾아 별표를 누르면 여기에 모여요.'}</p>
@@ -419,7 +424,7 @@ export default function Explorer(){
    </section>
    </>}
   </aside>
-  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={showRecordsOrMap}>{wider.length?'서울 전체에서 '+kr(wider.length)+'개 보기':recording?recordAction:'표시할 단지가 없어요 · 전체 보기'} <RotateCcw size={15}/></button>}
+  {!selected&&!adding&&!rows.length&&data.length>0&&<button className="noMap" onClick={showRecordsOrMap}>{wider.length?(recording?widerAction:'서울 전체에서 '+kr(wider.length)+'개 보기'):recording?recordAction:'표시할 단지가 없어요 · 전체 보기'} <RotateCcw size={15}/></button>}
  </div>
  {sync.startsWith('저장 실패')&&<button className="storeWarn" onClick={()=>modal('help')}>{sync}</button>}
  {toast&&!award&&<div className="toast" role="status">{toast}</div>}
