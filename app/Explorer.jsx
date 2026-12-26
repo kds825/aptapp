@@ -97,12 +97,12 @@ function studySteps(item,near){
   },
   {
    question:'같은 전용면적의 실거래가와 호가는 얼마나 다른가요?',
-   tip:'실거래가는 실제로 계약한 가격이고, 호가는 집주인이 받고 싶은 가격이에요. 국토교통부에서 최근 매매가를 찾고 매물과 비교하세요. 집 안에서 쓰는 넓이인 전용면적(㎡)과 층, 계약일도 확인하세요.',
+   tip:'실거래가는 계약한 가격, 호가는 집주인이 원하는 가격이에요. '+(item.address?'주소가 맞는지 먼저 확인하세요. ':'')+'전용면적(집 안 넓이)이 같은 매물과 최근 거래를 비교할 때 층과 계약일도 보세요.',
    example:'전용 ___㎡ · ___월 ___층 실거래가 ___억 원 · 현재 ___층 호가 ___억 원'
   }
  ]
 }
-function WalkStart({item}){
+function PlaceCopy({item,showName}){
  const [status,setStatus]=useState('')
  useEffect(()=>{
   if(status!=='복사 완료')return
@@ -120,7 +120,7 @@ function WalkStart({item}){
   }
  }
  return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{place}</span>
+  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{showName&&item.address&&<><b>{item.name}</b><br/></>}{place}</span>
   <button className="goNote" style={{width:'auto',minWidth:76}} onClick={copy} aria-live="polite">{status==='복사 완료'?status:label+' 복사'}</button>
   {status&&status!=='복사 완료'&&<small role="status" style={{paddingBottom:8,color:'#2359ce'}}>{status}</small>}
  </div>
@@ -178,7 +178,7 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close}){
      </div>
      {expanded&&<div id="studyExample">
        <p>{lesson.tip}</p>
-       {i===1&&<WalkStart item={item}/>}
+       {(i===1||i===2)&&<PlaceCopy item={item} showName={i===2}/>}
        {i===2&&<a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do">국토교통부 실거래가 조회 ↗</a>}
        <div className="noteExample"><b>한 줄 메모 예시</b><p>{lesson.example}</p></div>
        <button className="goNote" onClick={writeNote}><NotebookPen size={16}/>탐험 노트에 쓰기</button>
