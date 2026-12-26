@@ -176,7 +176,7 @@ function Badges({stats,all,log,chooseGu}){
  <div className="guStats">{gus.map(g=><button onClick={()=>chooseGu(g)} key={g}>{g}<span>{byGu[g]?.done||0} / {byGu[g]?.all||0}</span></button>)}</div>
  </>
 }
-function BackupPanel({sync,backup,restore}){
+function BackupPanel({sync,backup,restore,total}){
  const picker=useRef()
  const [feedback,report]=useState('')
  async function handle(e){
@@ -190,22 +190,23 @@ function BackupPanel({sync,backup,restore}){
    }catch{report('파일을 읽을 수 없어요. 아파트퀘스트에서 저장한 JSON 파일을 선택하세요.')}
  }
  return <div className="help">
-  <p>기록은 이 브라우저에만 남아요. 기기를 바꾸기 전에 전체 기록을 파일로 저장하세요.</p>
-  <div className="syncbox"><span>{sync}</span>
-   <button style={{minHeight:44}} onClick={backup}><Download size={16}/> 내 기록 저장</button>
+  <p>{total?'기록은 이 브라우저에만 남아요. 기기를 바꾸기 전에 파일로 저장하세요.':'이 브라우저에 저장한 기록이 없어요. 백업 파일이 있다면 아래에서 불러오세요.'}</p>
+  <div className="syncbox">
+   {total>0&&<><span>{sync}</span>
+    <button style={{minHeight:44}} onClick={()=>report(backup())}><Download size={16}/> 전체 {kr(total)}개 단지 저장</button></>}
    <button style={{minHeight:44}} onClick={()=>picker.current.click()}><Upload size={16}/> 기록 불러오기</button>
    <input hidden ref={picker} type="file" accept=".json,application/json" onChange={handle}/>
   </div>
   {feedback&&<p className="importmsg" role="status">{feedback}</p>}
-  <p>새 기기에서 ‘기록 불러오기’를 누르고 저장한 .json 파일을 고르세요. 노트도 들어 있으니 파일은 혼자 보관하세요.</p>
+  <p>불러올 때는 아파트퀘스트에서 저장한 .json 파일을 고르세요. 노트도 들어 있으니 혼자 보관하세요.</p>
  </div>
 }
-function Help({sync,backup,restore}){
+function Help(props){
  return <div className="help">
   <h3><MapIcon size={20}/> 지도로 단지 찾기</h3><p>파란 숫자는 해당 지역의 단지 수예요. 누르면 지도가 확대되고, 건물 핀을 누르면 단지 퀘스트가 열려요. 동네나 단지명, 도로명으로도 검색할 수 있어요.</p>
   <h3><Flag size={20}/> 퀘스트 완료하기</h3><p>단지 정보, 입지, 시세를 공부한 뒤 하나씩 체크하세요. 세 가지를 마치면 지도에 초록색 체크가 생기고 총 50 XP를 얻어요. 임장은 선택이며 20 XP를 더 받아요. 100 XP마다 레벨이 올라요.</p>
   <h3><HardDrive size={20}/> 내 기록 보관</h3>
-  <BackupPanel sync={sync} restore={restore} backup={backup}/>
+  <BackupPanel {...props}/>
   <h3><Info size={20}/> 데이터 범위와 출처</h3>
   <p>서울 25개 구의 공동주택·매매 기록을 단지명과 주소로 대조한 지도예요. 일부 재건축·신축·소규모 단지의 누락, 중복, 과거 명칭이나 위치 오차가 있을 수 있어요. 빠진 단지는 ‘단지 추가’로 등록하세요.</p>
   <ul>
@@ -335,11 +336,14 @@ export default function Explorer(){
   if(!window.confirm(detail))return '불러오기를 취소했어요.'
   return keep(updates)?count+'개 단지의 기록을 불러왔어요. 내 기록에서 확인하세요.':'저장 공간이 부족해요. 브라우저를 닫기 전에 백업하세요.'
  }
+ // 검색과 필터에 관계없이 백업할 단지 수와 파일 내용을 일치시킵니다.
+ const itemsToSave=popup==='backup'||popup==='help'?all.filter(a=>active(log[a.id])):[]
+ const backupProps={sync,restore,backup,total:itemsToSave.length}
  function backup(){
-  const data=all.filter(a=>active(log[a.id])).map(a=>({단지ID:a.id,단지명:a.name,자치구:a.gu,주소:a.address,위도:a.lat,경도:a.lng,관심:log[a.id].star,단지정보:!!(log[a.id].mask&1),입지분석:!!(log[a.id].mask&2),시세비교:!!(log[a.id].mask&4),임장일:log[a.id].visit,노트:log[a.id].note,기록일시:new Date(log[a.id].at).toISOString()}))
-  if(!data.length){modal('');notifier('아직 저장한 탐험 기록이 없어요.');return}
+  const data=itemsToSave.map(a=>({단지ID:a.id,단지명:a.name,자치구:a.gu,주소:a.address,위도:a.lat,경도:a.lng,관심:log[a.id].star,단지정보:!!(log[a.id].mask&1),입지분석:!!(log[a.id].mask&2),시세비교:!!(log[a.id].mask&4),임장일:log[a.id].visit,노트:log[a.id].note,기록일시:new Date(log[a.id].at).toISOString()}))
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='아파트퀘스트_'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  return '다운로드 목록에서 ‘'+link.download+'’ 파일을 확인하세요.'
  }
  useEffect(()=>{
   const hide=e=>{if(!sortRef.current?.contains(e.target)&&!guRef.current?.contains(e.target))drop('')}
@@ -430,8 +434,8 @@ export default function Explorer(){
  {toast&&!award&&<div className="toast" role="status">{toast}</div>}
  {award&&<div className="reward" role="status"><div className="burst">{Array.from({length:26},(_,i)=><i key={i} style={{'--r':(i*13.85)+'deg','--l':(75+(i*37)%155)+'px','--c':['#4673ff','#ffb944','#19c292','#f081af'][i%4]}}/>)}</div><div className="prize"><Trophy size={34} fill="#ffdf68" stroke="#ec9d09"/><div><b>퀘스트 완료!</b><p>{award} · 50 XP 획득</p></div></div></div>}
  {popup==='badges'&&<Dialog title="나의 업적" wide close={()=>modal('')}><Badges all={all} log={log} stats={stats} chooseGu={chooseGu}/></Dialog>}
- {popup==='backup'&&<Dialog title="내 기록 백업 및 불러오기" close={()=>modal('')}><BackupPanel sync={sync} restore={restore} backup={backup}/></Dialog>}
- {popup==='help'&&<Dialog title="아파트퀘스트 이용 안내" close={()=>modal('')}><Help sync={sync} restore={restore} backup={backup}/></Dialog>}
+ {popup==='backup'&&<Dialog title="내 기록 백업 및 불러오기" close={()=>modal('')}><BackupPanel {...backupProps}/></Dialog>}
+ {popup==='help'&&<Dialog title="아파트퀘스트 이용 안내" close={()=>modal('')}><Help {...backupProps}/></Dialog>}
  {popup==='add'&&spot&&<Dialog title="새 단지 추가" close={()=>modal('')}><form className="newPlace" onSubmit={create}>
    <div className="pinAddress"><MapPin size={18}/>서울특별시 {spot.gu} · 선택한 지도 위치</div>
    <label>아파트 이름<input name="name" required maxLength={65} pattern=".*\S.*" placeholder="아파트 이름을 입력하세요"/></label>
