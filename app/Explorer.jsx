@@ -295,6 +295,15 @@ function Badges({stats,all,log,chooseGu}){
  <div className="guStats">{gus.map(g=><button onClick={()=>chooseGu(g)} key={g}>{g}<span>{byGu[g]?.done||0} / {byGu[g]?.all||0}</span></button>)}</div>
  </>
 }
+// 같은 날 여러 번 저장해도 파일명으로 백업 순서를 구별할 수 있게 합니다.
+function backupFilename(){
+ const parts=new Intl.DateTimeFormat('ko-KR',{
+  timeZone:'Asia/Seoul',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit'
+ }).formatToParts(new Date())
+ const {year,month,day,hour,minute,second}=Object.fromEntries(parts.map(p=>[p.type,p.value]))
+ return '아파트퀘스트_'+year+'-'+month+'-'+day+'_'+hour+'시'+minute+'분'+second+'초.json'
+}
 function BackupPanel({sync,backup,restore,total}){
  const picker=useRef()
  const [feedback,report]=useState('')
@@ -316,8 +325,8 @@ function BackupPanel({sync,backup,restore,total}){
    <button style={{minHeight:44}} onClick={()=>picker.current.click()}><Upload size={16}/> 기록 불러오기</button>
    <input hidden ref={picker} type="file" accept=".json,application/json" onChange={handle}/>
   </div>
-  {feedback&&<p className="importmsg" role="status">{feedback}</p>}
-  <p>아파트퀘스트에서 저장한 .json 파일을 고르세요. 불러오면 내 기록 전체가 열려요. 노트가 담긴 파일은 혼자 보관하세요.</p>
+  {feedback&&<p className="importmsg" role="status" style={{overflowWrap:'anywhere',whiteSpace:'pre-line'}}>{feedback}</p>}
+  <p>백업이 여러 개라면 파일명에 적힌 날짜와 시간(한국 시간)을 보고 .json 파일을 고르세요. 불러오면 내 기록 전체가 열려요. 노트가 담긴 파일은 혼자 보관하세요.</p>
  </div>
 }
 function Help(props){
@@ -487,8 +496,8 @@ export default function Explorer(){
  function backup(){
   const data=itemsToSave.map(a=>({단지ID:a.id,단지명:a.name,자치구:a.gu,주소:a.address,위도:a.lat,경도:a.lng,관심:log[a.id].star,단지정보:!!(log[a.id].mask&1),입지분석:!!(log[a.id].mask&2),시세비교:!!(log[a.id].mask&4),임장일:log[a.id].visit,노트:log[a.id].note,기록일시:new Date(log[a.id].at).toISOString()}))
   const link=document.createElement('a')
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='아파트퀘스트_'+today()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
-  return '다운로드 목록에서 ‘'+link.download+'’ 파일을 확인하세요.'
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download=backupFilename();link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  return '다운로드 목록에서 이 파일을 확인하세요.\n'+link.download
  }
  useEffect(()=>{
   const hide=e=>{if(!sortRef.current?.contains(e.target)&&!guRef.current?.contains(e.target))drop('')}
