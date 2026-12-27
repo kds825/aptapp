@@ -31,10 +31,10 @@ function Rank({stats,onStatus,onOpen}){
   </div>
  </section>
 }
-// ‘4단지’가 ‘14단지’에 걸리지 않도록 목록 검색과 메모 강조에 같은 기준을 씁니다.
+// ‘4단지’와 ‘14단지’, ‘2차’와 ‘12차’를 구분하도록 목록 검색과 메모 강조에 같은 기준을 씁니다.
 function termIndex(text,term){
  let index=text.indexOf(term)
- if(!/^\d+단지/.test(term))return index
+ if(!/^\d+(?:단지|차)/.test(term))return index
  while(index>0&&/\d/.test(text[index-1]))index=text.indexOf(term,index+1)
  return index
 }
@@ -402,7 +402,7 @@ export default function Explorer(){
   const prefix=input.match(/^서울(?:특별시|시)?[\s,，]*/)?.[0]||''
   const local=input.slice(prefix.length)
   const text=/[\s,，]$/.test(prefix)||gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
-  const terms=text.replace(/(\d)\s+단지/g,'$1단지').split(/\s+/).map(norm).filter(Boolean)
+  const terms=text.replace(/(\d)\s+(단지|차(?=\s|$|아파트))/g,'$1$2').split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
   // '올림픽로 99'와 '올림픽로99'는 같은 주소입니다. 정확히 맞는 주소가 없으면 부분 검색을 유지합니다.
   const address=text.replace(/\s+/g,'')
