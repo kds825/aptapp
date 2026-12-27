@@ -116,7 +116,7 @@ function isNeighborhoodAddress(item){
  return !!item.dong&&item.address==='서울특별시 '+item.gu+' '+item.dong
 }
 // 현재 단지에서 실제로 확인할 수 있는 정보로 다음 질문을 만듭니다.
-function studySteps(item,near){
+function studySteps(item,near,sharedAddress){
  const facts=[item.year&&item.year+'년 준공',item.units&&kr(item.units)+'세대'].filter(Boolean)
  const missing=[!item.year&&'준공 연도',!item.units&&'세대수'].filter(Boolean).join('와 ')
  const ask=[!item.year&&'몇 년에 준공됐나요?',!item.units&&'모두 몇 세대인가요?'].filter(Boolean).join(' ')
@@ -134,28 +134,31 @@ function studySteps(item,near){
   },
   {
    question:'단지 입구에서 '+(station||'가까운 정류장')+'까지 걸어서 몇 분 걸릴까요?',
-   tip:(station?'역까지의 거리는 직선거리예요. ':'')+(areaOnly
+   copyWithName:areaOnly||sharedAddress,
+   tip:sharedAddress&&!areaOnly
+    ? '같은 주소에 단지가 여럿이에요. 지도 앱에 아래 검색어를 붙여 넣고 단지명을 확인하세요. 단지 입구를 출발지로 정해 ‘도보’ 시간을 보세요.'
+    : (station?'역까지의 거리는 직선거리예요. ':'')+(areaOnly
     ? '지도 앱에 아래 검색어를 붙여 넣고 단지 위치를 확인하세요. 입구에서 ‘도보’로 걸리는 시간과 횡단보도 수를 살펴보세요.'
     : '지도 앱에 아래 '+(item.address?'주소를':'단지명을')+' 붙여 넣고 ‘도보’를 선택하세요. 단지 입구부터 걸리는 시간과 횡단보도 수를 확인해 보세요.'),
    example:(station||'정류장')+'까지 도보 ___분 · 횡단보도 ___개 · 가는 길에 보이는 곳 ___'
   },
   {
+   copyWithName:areaOnly,
    question:'같은 전용면적의 실거래가와 호가는 얼마나 다른가요?',
    tip:'실거래가는 계약한 가격, 호가는 집주인이 원하는 가격이에요. '+(areaOnly?'동네와 단지명이 맞는지 확인하세요. ':item.address?'주소가 맞는지 먼저 확인하세요. ':'')+'전용면적(집 안 넓이)이 같은 매물과 최근 거래를 비교할 때 층과 계약일도 보세요.',
    example:'전용 ___㎡ · ___월 ___층 실거래가 ___억 원 · 현재 ___층 호가 ___억 원'
   }
  ]
 }
-function PlaceCopy({item,showName}){
+function PlaceCopy({item,showName,copyWithName}){
  const [status,setStatus]=useState('')
  useEffect(()=>{
   if(status!=='복사 완료')return
   const timer=setTimeout(()=>setStatus(''),2500)
   return ()=>clearTimeout(timer)
  },[status])
- const areaOnly=isNeighborhoodAddress(item)
- const label=areaOnly?'검색어':item.address?'주소':'단지명'
- const place=areaOnly?item.address+' '+item.name:item.address||item.name
+ const label=copyWithName?'검색어':item.address?'주소':'단지명'
+ const place=copyWithName?item.address+' '+item.name:item.address||item.name
  async function copy(){
   try{
    await navigator.clipboard.writeText(place)
@@ -165,15 +168,15 @@ function PlaceCopy({item,showName}){
   }
  }
  return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{showName&&item.address&&!areaOnly&&<><b>{item.name}</b><br/></>}{place}</span>
+  <span style={{flex:'1 1 145px',overflowWrap:'anywhere',userSelect:'text',WebkitUserSelect:'text',fontSize:'.92rem'}}>{showName&&item.address&&!copyWithName&&<><b>{item.name}</b><br/></>}{place}</span>
   <button className="goNote" style={{width:'auto',minWidth:76}} onClick={copy} aria-live="polite">{status==='복사 완료'?status:label+' 복사'}</button>
   {status&&status!=='복사 완료'&&<small role="status" style={{paddingBottom:8,color:'#2359ce'}}>{status}</small>}
  </div>
 }
-function Detail({item,log,back,change,toggle,remove,sync,stations,close,focusVisit,noteTerms}){
+function Detail({item,sharedAddress,log,back,change,toggle,remove,sync,stations,close,focusVisit,noteTerms}){
  const r=log[item.id]||base,n=count(r)
  const near=useMemo(()=>nearestStations(item,stations),[item,stations])
- const lessons=studySteps(item,near)
+ const lessons=studySteps(item,near,sharedAddress)
  const next=stages.findIndex((_,i)=>!(r.mask&(1<<i)))
  const [opened,show]=useState(null)
  const exampleIndex=opened??next
@@ -247,7 +250,7 @@ function Detail({item,log,back,change,toggle,remove,sync,stations,close,focusVis
      </div>
      {expanded&&<div id="studyExample">
        <p>{lesson.tip}</p>
-       {(i===1||i===2)&&<PlaceCopy item={item} showName={i===2}/>}
+       {(i===1||i===2)&&<PlaceCopy item={item} copyWithName={lesson.copyWithName} showName={i===2}/>}
        {i===2&&<a {...external} href="https://rt.molit.go.kr/pt/gis/gis.do">국토교통부 실거래가 조회 ↗</a>}
        <div className="noteExample"><b>한 줄 메모 예시</b><p>{lesson.example}</p></div>
        <button className="goNote" onClick={writeNote}><NotebookPen size={16}/>탐험 노트에 쓰기</button>
@@ -375,6 +378,10 @@ export default function Explorer(){
   const extra=Object.values(log).filter(r=>r.custom).map((r,i)=>enrich(r.custom,i))
   return extra.length?[...extra,...data]:data
  },[data,log])
+ // 검색 결과가 한 곳이어도 같은 주소를 쓰는 다른 단지가 있을 수 있습니다.
+ const sharedAddress=useMemo(()=>!!selected?.address&&all.some(a=>
+  a.address===selected.address&&a.id!==selected.id&&a.name!==selected.name
+ ),[all,selected])
  const stats=useMemo(()=>{
   const r=Object.values(log),xp=r.reduce((s,r)=>s+points(r),0)
   return {xp,level:1+Math.floor(xp/100),star:r.filter(t=>t.star).length,doing:r.filter(started).length,done:r.filter(t=>t.mask===7).length,visit:r.filter(t=>t.visit).length,note:r.filter(t=>t.note?.trim()).length}
@@ -555,7 +562,7 @@ export default function Explorer(){
   {!adding&&chips}
   {adding&&<section className="addTip"><MapPinPlus size={25}/><div><b>단지 위치를 지도에서 눌러주세요.</b><small>지도를 확대하면 더 정확하게 찍을 수 있어요.</small></div><button aria-label="단지 추가 취소" onClick={()=>add(false)}><X size={21}/></button></section>}
   <aside className="side">
-   {selected?<Detail key={selected.id} noteTerms={recording&&!visitMatch?noteSearchTerms(selected,terms):null} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
+   {selected?<Detail key={selected.id} sharedAddress={sharedAddress} noteTerms={recording&&!visitMatch?noteSearchTerms(selected,terms):null} focusVisit={visitMatch?.id===selected.id} item={selected} back={back} log={log} toggle={toggle} change={change} stations={stations} close={()=>{ctrl.current?.recenter(selected);choose(null);expand(false);group(null)}} sync={sync} remove={()=>modal('remove')}/>:
    <>
    <Rank stats={stats} onStatus={filterFromCard} onOpen={()=>modal('badges')}/>
    <section className="listing">
