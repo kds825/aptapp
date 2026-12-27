@@ -120,6 +120,9 @@ function studySteps(item,near,sharedAddress){
  const missing=[!item.year&&'준공 연도',!item.units&&'세대수'].filter(Boolean).join('와 ')
  const ask=[!item.year&&'몇 년에 준공됐나요?',!item.units&&'모두 몇 세대인가요?'].filter(Boolean).join(' ')
  const areaOnly=isNeighborhoodAddress(item)
+ const placeCheck=areaOnly?'동네와 단지명이 맞는지 확인하세요. '
+  :sharedAddress?'같은 주소에 단지가 여럿이에요. 조회한 단지 이름이 아래와 같은지 확인하세요. '
+  :item.address?'주소가 맞는지 먼저 확인하세요. ':''
  const station=near[0]?.[0]
  const ratio=item.units&&item.parking/item.units
  const parking=ratio>.05&&ratio<10?'세대당 주차 '+ratio.toFixed(2)+'대':'주차 공간은 별도 확인'
@@ -144,7 +147,7 @@ function studySteps(item,near,sharedAddress){
   {
    copyWithName:areaOnly,
    question:'같은 전용면적의 실거래가와 호가는 얼마나 다른가요?',
-   tip:'실거래가는 계약한 가격, 호가는 집주인이 원하는 가격이에요. '+(areaOnly?'동네와 단지명이 맞는지 확인하세요. ':item.address?'주소가 맞는지 먼저 확인하세요. ':'')+'전용면적(집 안 넓이)이 같은 매물과 최근 거래를 비교할 때 층과 계약일도 보세요.',
+   tip:'실거래가는 계약한 가격, 호가는 집주인이 원하는 가격이에요. '+placeCheck+'전용면적(집 안 넓이)이 같은 매물과 최근 거래를 비교할 때 층과 계약일도 보세요.',
    example:'전용 ___㎡ · ___월 ___층 실거래가 ___억 원 · 현재 ___층 호가 ___억 원'
   }
  ]
