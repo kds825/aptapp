@@ -203,6 +203,31 @@ function Detail({item,sharedAddress,log,back,change,toggle,remove,sync,stations,
   }
  },[focusVisit])
  const note=useRef(null)
+ // 백업에서 읽을 수 있는 길이를 지키고, 긴 글을 일부만 붙여 넣지 않습니다.
+ const noteLimit=4000
+ const [excess,setExcess]=useState(0)
+ function checkPaste(e){
+  const field=e.currentTarget
+  const pasted=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n')
+  const size=field.value.length-(field.selectionEnd-field.selectionStart)+pasted.length
+  if(size>noteLimit){
+   e.preventDefault()
+   setExcess(size-noteLimit)
+  }
+ }
+ function editNote(e){
+  const value=e.target.value
+  // 이미 긴 노트는 원문을 자르지 않고 조금씩 줄일 수 있게 합니다.
+  if(value.length>noteLimit&&value.length>=r.note.length){
+   setExcess(value.length-noteLimit)
+   return
+  }
+  setExcess(0)
+  change(item,{note:value})
+ }
+ const warning=excess?'4,000자를 넘었어요. '+kr(excess)+'자 이상 줄여 다시 시도하세요.'
+  :r.note.length>noteLimit?'백업을 복원하려면 노트를 4,000자 이내로 줄여 주세요.'
+  :r.note.length===noteLimit?'4,000자를 모두 썼어요. 더 쓰려면 내용을 줄여 주세요.':''
  // 검색 결과를 처음 열 때만 이동합니다. 키보드를 띄우거나 원문을 선택하지 않습니다.
  useLayoutEffect(()=>{
   const field=note.current
@@ -273,7 +298,8 @@ function Detail({item,sharedAddress,log,back,change,toggle,remove,sync,stations,
   <div className="noteTitle"><h3><NotebookPen size={18}/> 탐험 노트</h3><small title={sync}>{sync}</small></div>
   {visitPrompt&&<p className="questHint">단지까지 걸어 보니 어땠나요? 경사나 차 소리처럼 직접 느낀 점을 한 줄 남겨 보세요.</p>}
   {opened!==null&&<p id="noteHint" className="questHint"><b>{stages[opened][0]} 예시</b> · {lessons[opened].example}</p>}
-  <textarea ref={note} aria-describedby={opened!==null?'noteHint':undefined} value={r.note} maxLength={4000} aria-label="탐험 노트" onChange={e=>change(item,{note:e.target.value})} placeholder={opened!==null?'직접 확인한 내용을 적어 보세요.':visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':exampleIndex<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[exampleIndex].example}/>
+  <textarea ref={note} aria-describedby={warning?'noteLimit':opened!==null?'noteHint':undefined} value={r.note} maxLength={noteLimit} aria-label="탐험 노트" onPaste={checkPaste} onChange={editNote} placeholder={opened!==null?'직접 확인한 내용을 적어 보세요.':visitPrompt?'예) 정문 앞은 오르막이고, 단지 안은 조용했어요.':exampleIndex<0?'세 가지를 확인한 뒤 느낀 장점과 아쉬운 점을 적어보세요.':'예) '+lessons[exampleIndex].example}/>
+  {warning&&<p id="noteLimit" role="alert" className="questHint" style={{color:'#a33b16'}}>{warning}</p>}
   {opened!==null&&!(r.mask&(1<<opened))&&
    <button className="goNote" onClick={finishFromNote}><Check size={17}/>{stages[opened][0]} 완료하기</button>}
   <div className="footnote">{item.id.startsWith('T')?'2020~2024년 매매 기록 기준 · 과거 단지명과 출입구 위치가 표시될 수 있어요.':item.id.startsWith('U')?'내가 지도에 추가한 단지':'서울시 공동주택 아파트 정보 · 2026년 12월 기준'}</div>
