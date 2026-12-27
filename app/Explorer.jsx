@@ -9,7 +9,6 @@ import {base,active,started,count,points,title,norm,enrich,kr,useRecords,dateTod
 
 const states=[['all','전체',null],['star','관심',Star],['doing','진행 중',BookOpen],['done','완료',CheckCircle2]]
 const stages=[['단지 정보 확인','연식·세대수·주차 여건을 확인해요.',10],['입지 분석','교통, 학교, 생활 편의시설을 살펴봐요.',15],['시세 비교','같은 평형의 최근 거래와 호가를 비교해요.',25]]
-const orders=['세대수순','이름순','최신 준공순','최근 기록순']
 const today=dateToday
 const external={target:'_blank',rel:'noreferrer noopener'}
 
@@ -414,7 +413,12 @@ export default function Explorer(){
   })
   if(sort===1)rows.sort((a,b)=>a.name.localeCompare(b.name,'ko'))
   else if(sort===2)rows.sort((a,b)=>(b.year||0)-(a.year||0))
-  else if(sort===3)rows.sort((a,b)=>(log[b.id]?.at||0)-(log[a.id]?.at||0))
+  else if(sort===3)rows.sort((a,b)=>{
+   const left=log[a.id],right=log[b.id]
+   // 임장 목록에서는 방문일이 같은 경우에만 최근에 수정한 기록을 먼저 보여 줍니다.
+   if(filter==='visit'&&left.visit!==right.visit)return left.visit>right.visit?-1:1
+   return (right?.at||0)-(left?.at||0)
+  })
   else rows.sort((a,b)=>(b.units||0)-(a.units||0))
   // 조건에 가려진 내 기록부터 찾고, 없으면 같은 검색어로 지도에서 찾습니다.
   const filtered=gu||filter!=='all'
@@ -520,6 +524,7 @@ export default function Explorer(){
  // 필터로 가려진 기록과 구분해, 지도에서만 찾은 한 단지를 바로 저장할 수 있게 합니다.
  const mapMatch=recording&&!gu&&filter==='all'&&wider.length===1?wider[0]:null
  const visiting=recording&&filter==='visit'
+ const orders=['세대수순','이름순','최신 준공순',visiting?'최근 방문순':'최근 기록순']
  const visitMatch=visiting&&wider.length===1&&(!gu||wider[0].gu===gu)?wider[0]:null
  const widerAction=inRecords?'내 기록에서 보기':recording?'탐험 지도에서 보기':'서울 전체에서 보기'
  const recordAction=hasRecords?'내 기록 전체 보기':'단지 찾기'
