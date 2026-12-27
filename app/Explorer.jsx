@@ -31,20 +31,27 @@ function Rank({stats,onStatus,onOpen}){
   </div>
  </section>
 }
+// ‘4단지’가 ‘14단지’에 걸리지 않도록 목록 검색과 메모 강조에 같은 기준을 씁니다.
+function termIndex(text,term){
+ let index=text.indexOf(term)
+ if(!/^\d+단지/.test(term))return index
+ while(index>0&&/\d/.test(text[index-1]))index=text.indexOf(term,index+1)
+ return index
+}
 function noteSearchTerms(item,terms){
  // 메모로만 찾은 단어를 우선합니다. ‘공원로’에 있어도 ‘공원’ 메모를 보여 줍니다.
- const keywords=terms.filter(t=>!item.search.includes(t))
+ const keywords=terms.filter(t=>termIndex(item.search,t)<0)
  if(keywords.length||terms.some(t=>/^\d+$/.test(t)))return keywords
  const place=norm(item.gu+item.dong+item.name)
- return terms.filter(t=>!place.includes(t))
+ return terms.filter(t=>termIndex(place,t)<0)
 }
 function noteMatch(note,terms){
  if(!note||!terms?.length)return null
  const text=norm(note)
- const term=terms.find(t=>text.includes(t))
+ let index=-1
+ const term=terms.find(t=>(index=termIndex(text,t))>=0)
  if(!term)return null
  // 띄어쓰기와 단지명 표기를 통일한 검색 위치를 원문에 맞춥니다.
- const index=text.indexOf(term)
  let offset=0,start=-1
  for(const {0:part,index:pos} of note.matchAll(/아이파크|래미안|아파트|apt\.?|./gisu)){
   offset+=norm(part).length
@@ -395,7 +402,7 @@ export default function Explorer(){
   const prefix=input.match(/^서울(?:특별시|시)?[\s,，]*/)?.[0]||''
   const local=input.slice(prefix.length)
   const text=/[\s,，]$/.test(prefix)||gus.some(g=>local.startsWith(g))?local.replace(/[,，]/g,' '):input
-  const terms=text.split(/\s+/).map(norm).filter(Boolean)
+  const terms=text.replace(/(\d)\s+단지/g,'$1단지').split(/\s+/).map(norm).filter(Boolean)
   const joined=terms.join('')
   // '올림픽로 99'와 '올림픽로99'는 같은 주소입니다. 정확히 맞는 주소가 없으면 부분 검색을 유지합니다.
   const address=text.replace(/\s+/g,'')
@@ -407,7 +414,8 @@ export default function Explorer(){
    ? a=>log[a.id]?.visit?.endsWith(visitDate)||filter!=='visit'&&log[a.id]?.note?.includes(input)
    : exact.length
    ? a=>exact.includes(a)||page==='log'&&norm(log[a.id]?.note).includes(joined)
-   : a=>terms.every(t=>a.search.includes(t)||page==='log'&&log[a.id]?.note&&norm(log[a.id].note).includes(t))||a.search.includes(joined)||matchesPlace(a,joined)
+   : a=>terms.every(t=>termIndex(a.search,t)>=0||page==='log'&&log[a.id]?.note&&termIndex(norm(log[a.id].note),t)>=0)
+     ||termIndex(a.search,joined)>=0||matchesPlace(a,joined)
   const rows=all.filter(a=>{
    const r=log[a.id]
    if(gu&&a.gu!==gu||page==='log'&&!active(r))return false
