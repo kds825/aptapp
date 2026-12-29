@@ -203,7 +203,7 @@ function Detail({item,sharedAddress,log,back,change,toggle,remove,sync,stations,
   }
  },[focusVisit])
  const note=useRef(null)
- // 백업에서 읽을 수 있는 길이를 지키고, 긴 글을 일부만 붙여 넣지 않습니다.
+ // 새로 쓰는 노트는 4,000자까지 허용하고, 긴 글을 일부만 붙여 넣지 않습니다.
  const noteLimit=4000
  const [excess,setExcess]=useState(0)
  function checkPaste(e){
@@ -226,7 +226,7 @@ function Detail({item,sharedAddress,log,back,change,toggle,remove,sync,stations,
   change(item,{note:value})
  }
  const warning=excess?'4,000자를 넘었어요. '+kr(excess)+'자 이상 줄여 다시 시도하세요.'
-  :r.note.length>noteLimit?'백업을 복원하려면 노트를 4,000자 이내로 줄여 주세요.'
+  :r.note.length>noteLimit?'긴 노트도 그대로 백업돼요. 더 쓰려면 4,000자 미만으로 줄여 주세요.'
   :r.note.length===noteLimit?'4,000자를 모두 썼어요. 더 쓰려면 내용을 줄여 주세요.':''
  // 검색 결과를 처음 열 때만 이동합니다. 키보드를 띄우거나 원문을 선택하지 않습니다.
  useLayoutEffect(()=>{

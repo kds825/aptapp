@@ -6,7 +6,8 @@ function isValid(v){
   return v&&text(v.단지명,150)&&!!v.단지명.trim()&&gus.includes(v.자치구)&&text(v.주소,280)
     &&Number.isFinite(v.위도)&&Number.isFinite(v.경도)&&v.위도>=37.39&&v.위도<=37.73&&v.경도>=126.73&&v.경도<=127.2
     &&['단지정보','입지분석','시세비교','관심'].every(k=>typeof v[k]==='boolean')
-    &&text(v.노트,4000)&&text(v.임장일,10)&&(!v.임장일||/^\d{4}-\d{2}-\d{2}$/.test(v.임장일)&&Number.isFinite(Date.parse(v.임장일)))
+    // 입력 제한 전에 쓴 긴 노트도 복원합니다. 파일 크기는 불러올 때 검사합니다.
+    &&typeof v.노트==='string'&&text(v.임장일,10)&&(!v.임장일||/^\d{4}-\d{2}-\d{2}$/.test(v.임장일)&&Number.isFinite(Date.parse(v.임장일)))
     &&text(v.기록일시,40)&&Number.isFinite(Date.parse(v.기록일시))
 }
 export function parseBackup(input,all,log){
